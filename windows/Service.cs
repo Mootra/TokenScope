@@ -15,7 +15,7 @@ static class Startup
     public static bool Enabled=>Current()==Command;
     public static void Set(bool on)
     {
-        if(Current() is string value && value!=Command)throw new ArgumentException("自启动名称已被其他程序占用。");
+        if(Current() is string value && value!=Command)throw new ArgumentException(Locale.Text("自启动名称已被其他程序占用。","Another program uses this startup name."));
         using var key=Registry.CurrentUser.CreateSubKey(Key);
         if(on)key.SetValue("TokenScope",Command);
         else key.DeleteValue("TokenScope",false);
@@ -173,14 +173,14 @@ sealed class Service(Action<string,string> show):IDisposable
             using var msg=JsonDocument.Parse(raw);
             var j=msg.RootElement; id=j.N("id");
             var method=j.S("method");var a=j.Get("args");
-            if(a.ValueKind!=JsonValueKind.Object)throw new ArgumentException("参数需要是 JSON 对象。");
+            if(a.ValueKind!=JsonValueKind.Object)throw new ArgumentException(Locale.Text("参数需要是 JSON 对象。","Arguments must be a JSON object."));
             using var db=Db.Open(!local || method is not ("set" or "source" or "star"));
             var q=new Queries(db,a);
             object data;
             if(local && !Protocol.Methods.ContainsKey(method))
             {
                 data=method switch{
-                    "boot"=>new{sources=q.Sources(true),progress=index.Progress,lastScan=db.Pref("lastScan","0"),
+                    "boot"=>new{language=Locale.Language,sources=q.Sources(true),progress=index.Progress,lastScan=db.Pref("lastScan","0"),
                         firstUsage=db.Value("SELECT coalesce(min(ts),0) FROM hourly"),
                         modelCatalog=db.Rows("SELECT model FROM hourly GROUP BY model COLLATE NOCASE ORDER BY model COLLATE NOCASE").Select(row=>row["model"]),
                         auto=listen,wsl=db.Pref("wsl","true")=="true",startup=Startup.Enabled,theme=db.Pref("theme","light"),
@@ -191,26 +191,26 @@ sealed class Service(Action<string,string> show):IDisposable
                     "star"=>Star(db,a.S("id")),"recent"=>q.Recent(),
                     "messages" when db.Pref("content")=="true"=>Transcript.Get(db,a.S("id")),
                     "rebuild"=>new{started=Sync(true)},
-                    _=>throw new ArgumentException("该功能未启用。")
+                    _=>throw new ArgumentException(Locale.Text("该功能未启用。","This feature is disabled."))
                 };
             }
             else
             {
-                if(!Protocol.Methods.ContainsKey(method))throw new ArgumentException("未知工具。");
+                if(!Protocol.Methods.ContainsKey(method))throw new ArgumentException(Locale.Text("未知工具。","Unknown tool."));
                 if(!local)
                 {
-                    if(db.Pref("ai","true")!="true")throw new ArgumentException("本地 AI 接口已停用。");
+                    if(db.Pref("ai","true")!="true")throw new ArgumentException(Locale.Text("本地 AI 接口已停用。","The local AI interface is disabled."));
                     if((method is "open_view" or "sync_now") && db.Pref("control")!="true")
-                        throw new ArgumentException("当前为只读模式，请在设置中允许同步和打开窗口。");
+                        throw new ArgumentException(Locale.Text("当前为只读模式，请在设置中允许同步和打开窗口。","Read-only mode. Enable sync and window control in Settings."));
                     foreach(var p in a.EnumerateObject())
-                        if(!Protocol.Methods[method].Keys.Split(' ').Contains(p.Name))throw new ArgumentException("参数名不受支持。");
+                        if(!Protocol.Methods[method].Keys.Split(' ').Contains(p.Name))throw new ArgumentException(Locale.Text("参数名不受支持。","Unsupported parameter name."));
                 }
                 data=method switch{
                     "get_usage" or "analyze_cache" or "compare_models"=>q.Usage(local),
                     "list_sources"=>q.Sources(local),"diagnose"=>q.Health(index),
                     "search_sessions"=>q.Search(local?titles:null),"get_session"=>q.Session(),
                     "sync_now"=>new{started=Sync()},"open_view"=>Show(a),
-                    _=>throw new ArgumentException("未找到工具。")
+                    _=>throw new ArgumentException(Locale.Text("未找到工具。","Tool not found."))
                 };
             }
             return JsonSerializer.Serialize(new{id,ok=true,data},Db.Json);
@@ -218,18 +218,18 @@ sealed class Service(Action<string,string> show):IDisposable
         catch(Exception e)
         {
             if(e is not ArgumentException)Indexer.Log(e);
-            return JsonSerializer.Serialize(new{id,ok=false,error=e is ArgumentException ? e.Message:"本次操作未完成，请检查数据健康。"},Db.Json);
+            return JsonSerializer.Serialize(new{id,ok=false,error=e is ArgumentException ? e.Message:Locale.Text("本次操作未完成，请检查数据健康。","Operation failed. Check Data health for details.")},Db.Json);
         }
     }
     object Show(JsonElement a)
     {
         var view=a.S("view","overview");
-        if(!Protocol.Pages.Contains(view))throw new ArgumentException("页面名称无效。");
+        if(!Protocol.Pages.Contains(view))throw new ArgumentException(Locale.Text("页面名称无效。","Invalid page name."));
         show(view,Db.Short(a.S("id")));return new{view};
     }
     object Source(SqliteConnection c,JsonElement a)
     {
-        if(c.Run("UPDATE sources SET enabled=@p1 WHERE id=@p0",a.S("id"),a.Flag("enabled")?1:0)!=1)throw new ArgumentException("未找到该渠道。");
+        if(c.Run("UPDATE sources SET enabled=@p1 WHERE id=@p0",a.S("id"),a.Flag("enabled")?1:0)!=1)throw new ArgumentException(Locale.Text("未找到该渠道。","Channel not found."));
         if(a.Flag("enabled"))Sync();
         return true;
     }
@@ -243,6 +243,11 @@ sealed class Service(Action<string,string> show):IDisposable
     {
         var key=a.S("key");
         if(key=="startup")Startup.Set(a.Flag("value"));
+        else if(key=="language" && a.S("value") is "zh-CN" or "en")
+        {
+            c.Set(key,a.S("value"));
+            Locale.Language=a.S("value");
+        }
         else if(key=="theme")c.Set(key,a.S("value")=="dark"?"dark":"light");
         else if(key is "auto" or "wsl" or "ai" or "control" or "content")
         {
@@ -251,7 +256,7 @@ sealed class Service(Action<string,string> show):IDisposable
             if(key=="ai" && !a.Flag("value"))c.Set("control","false");
             if(listen && (key is "auto" or "wsl"))Sync();
         }
-        else throw new ArgumentException("设置项无效。");
+        else throw new ArgumentException(Locale.Text("设置项无效。","Invalid setting."));
         return true;
     }
     public void Dispose()

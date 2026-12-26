@@ -80,9 +80,16 @@ sealed class Indexer
                 foreach(var distro in Discovery.Running())sources.AddRange(Discovery.Wsl(distro));
             } catch(Exception e){ Errors++;Log(e); }
         }
-        foreach(var s in sources)
+        foreach(var discovered in sources)
         {
             ct.ThrowIfCancellationRequested();
+            // Older builds assigned custom profile names to some WSL roots.
+            // Keep the existing ID (including its pause state) across an upgrade.
+            var s=discovered;
+            if(s.Linux && s.App.StartsWith("Antigravity") && s.Profile=="default" &&
+                c.Value("SELECT profile FROM sources WHERE app=@p0 AND env=@p1 AND root=@p2 ORDER BY profile='default' DESC LIMIT 1",
+                    s.App,s.Env,s.Root) is string profile)
+                s=s with {Profile=profile};
             Phase=s.App+" · "+s.Profile;
             found.Add(s.Id);
             c.Run("INSERT INTO sources(id,app,env,profile,root) VALUES(@p0,@p1,@p2,@p3,@p4) ON CONFLICT(id) DO UPDATE SET root=excluded.root",

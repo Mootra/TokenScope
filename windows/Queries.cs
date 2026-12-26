@@ -12,16 +12,24 @@ sealed class Queries(SqliteConnection db,JsonElement a)
         long ts=long.TryParse(value,out _)?Db.Time(value):
             DateTimeOffset.TryParse(value,CultureInfo.InvariantCulture,DateTimeStyles.AssumeLocal,out var local)
                 ?local.ToUnixTimeMilliseconds():0;
-        if(ts is < 946684800000 or > 4102444800000)throw new ArgumentException("请提供有效的日期或时间。");
+        if(ts is < 946684800000 or > 4102444800000)throw new ArgumentException(Locale.Text("请提供有效的日期或时间。","Enter a valid date or time."));
         return ts;
     }
     (long,long) Span(bool all=false)
     {
+        if(a.Get("hours").ValueKind!=JsonValueKind.Undefined)
+        {
+            long hours=a.N("hours");
+            if(hours is < 1 or > 24 || a.Get("days").ValueKind!=JsonValueKind.Undefined || a.S("from")!="" || a.S("to")!="")
+                throw new ArgumentException(Locale.Text("小时数须为 1 到 24 的整数，不能与日期参数同时使用。","Use a whole number of hours from 1 to 24 without days, from or to."));
+            long now=Db.Now;
+            return (now-hours*3600000,now);
+        }
         var day=new DateTimeOffset(DateTime.Today);
         long days=Math.Clamp(a.N("days"),1,3660);
         long start=ParseTime(a.S("from"),all && a.N("days")==0 ? 0 :day.AddDays(1-days).ToUnixTimeMilliseconds());
         long end=ParseTime(a.S("to"),day.AddDays(1).ToUnixTimeMilliseconds());
-        if(start>=end)throw new ArgumentException("结束时间须晚于开始时间。");
+        if(start>=end)throw new ArgumentException(Locale.Text("结束时间须晚于开始时间。","The end time must be later than the start time."));
         return(start,end);
     }
     const string Filter="""
@@ -62,11 +70,15 @@ sealed class Queries(SqliteConnection db,JsonElement a)
         var projects=snapshot.Rows("SELECT project AS name,"+groups+core+"GROUP BY project COLLATE NOCASE ORDER BY tokens DESC,project",args);
         var channelModels=snapshot.Rows("SELECT source,app,profile,env,model,"+groups+core+"GROUP BY source,model COLLATE NOCASE ORDER BY tokens DESC,source,model",args);
         string step=end-start<=86400000?"%H":end-start>86400000L*100?"%Y-%m":"%Y-%m-%d";
-        var trend="SELECT strftime('"+step+"',ts/1000,'unixepoch','localtime') AS bucket,"+Sum+core+"GROUP BY bucket ORDER BY bucket";
+        // Elapsed hours are anchored to the query start, including the minutes
+        // and seconds. A local clock hour may occur twice on DST transitions.
+        long hours=ui && a.Flag("hourBuckets") && end-start==86400000 ? 24 : a.N("hours");
+        var bucket=hours>0?"CAST((ts-@p0)/3600000 AS INTEGER)":"strftime('"+step+"',ts/1000,'unixepoch','localtime')";
+        var trend="SELECT "+bucket+" AS bucket,"+Sum+core+"GROUP BY bucket ORDER BY bucket";
         var series=snapshot.Rows(trend,args);
         var comparison=ui?snapshot.Rows(trend,prior):null;
         snapshot.Commit();
-        return new{start,end,total,previous,models,channels,projects,channelModels,series,comparison,
+        return new{start,end,hours,total,previous,models,channels,projects,channelModels,series,comparison,
             basis="USD estimates from local rates. Unpriced requests omitted from USD. Context estimates excluded by default."};
     }
     public object Sources(bool ui)
@@ -105,7 +117,7 @@ sealed class Queries(SqliteConnection db,JsonElement a)
         var sql=UsageSql(start,end);
         return db.Rows("""
           SELECT t.sid AS id,t.project,f.parent,
-            CASE WHEN count(distinct t.model)>1 THEN '多个模型' ELSE max(t.model) END AS model,
+            CASE WHEN count(distinct t.model)>1 THEN @p7 ELSE max(t.model) END AS model,
             max(t.last) AS modified,t.source,t.app,t.profile,t.env,
             sum(t.n) requests,sum(t.i+t.o+t.r+t.w) tokens,round(sum(t.price),6) usd,
             sum(CASE WHEN t.kind='context-estimate' THEN t.n ELSE 0 END) estimates,
@@ -115,7 +127,7 @@ sealed class Queries(SqliteConnection db,JsonElement a)
           ) t JOIN files f ON f.id=t.fid LEFT JOIN stars ON stars.sid=t.sid
           WHERE t.sid<>'' AND (@p6=0 OR stars.sid IS NOT NULL)
           GROUP BY t.sid ORDER BY modified DESC,t.sid
-          """,[..Params(start,end),a.Flag("starred")?1:0]);
+          """,[..Params(start,end),a.Flag("starred")?1:0,Locale.Text("多个模型","Multiple models")]);
     }
     public object Search(IReadOnlyDictionary<string,string>? titles=null)
     {
@@ -148,7 +160,7 @@ sealed class Queries(SqliteConnection db,JsonElement a)
     {
         string id=a.S("id");
         var file=db.Rows("SELECT sid AS id,parent,project,model,source,min(started) AS started,max(modified) AS modified,sum(bad) AS bad,sum(skipped) AS skipped FROM files WHERE sid=@p0 AND sid<>'' GROUP BY sid",id).FirstOrDefault()
-            ??throw new ArgumentException("找不到该会话。");
+            ??throw new ArgumentException(Locale.Text("找不到该会话。","Session not found."));
         var total=db.Rows("SELECT "+Sum+" FROM hourly e JOIN files f ON f.id=e.fid WHERE f.sid=@p0",id)[0];
         var children=db.Rows("SELECT sid AS id,project,model,max(modified) AS modified FROM files WHERE parent=@p0 GROUP BY sid ORDER BY modified DESC LIMIT 100",id);
         if(a.Flag("usageOnly"))

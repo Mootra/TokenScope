@@ -1,5 +1,7 @@
 # 命令行与 MCP
 
+简体中文 · [English](integrations.en.md)
+
 TokenScope 提供命令行工具和本地 MCP 服务。两者共用桌面端的索引。程序未运行时，首次查询会在后台启动托盘程序。
 
 ## 命令行
@@ -10,12 +12,15 @@ TokenScope 提供命令行工具和本地 MCP 服务。两者共用桌面端的�
 $ts = "$env:LOCALAPPDATA\Programs\TokenScope\tokenscope.exe"
 
 & $ts sources --json
+& $ts usage --hours 24 --json
 & $ts usage --days 7 --channel Codex --json
 & $ts cache --from 09:00 --to 12:00 --json
 & $ts compare --days 30 --json
 & $ts sessions search --limit 10 --json
 & $ts doctor --json
 ```
+
+`usage`、`cache` 和 `compare` 支持 `--hours 24`。小时数为 1 到 24 的整数，从查询时刻向前计算。该参数不能与 `--today`、`--days`、`--from` 或 `--to` 同时使用。要复查同一时段，可将响应中的 `start` 和 `end` 毫秒时间戳分别传给 `--from` 和 `--to`。
 
 `--channel` 可使用完整渠道 ID、配置名或客户端名。要区分同一客户端在 Windows 和 WSL 的记录，请使用 `sources` 返回的 ID。`--model` 和 `--project` 分别按模型名和项目名筛选。区间包含起点，不包含终点。省略日期的时间表示本地当天。
 
@@ -42,6 +47,8 @@ $report.channelModels |
   }
 }
 ```
+
+`get_usage`、`analyze_cache` 和 `compare_models` 都接受 `{"hours":24}`，与命令行的 `--hours 24` 含义相同。
 
 | 工具 | 返回内容或操作 |
 | --- | --- |

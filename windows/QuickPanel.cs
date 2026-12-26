@@ -88,13 +88,13 @@ sealed class QuickPanel:Form
         BackColor=Ink.Tone(dark?24:255);ink=Ink.Tone(dark?242:20);muted=Ink.Tone(dark?170:105);
         AutoScaleMode=AutoScaleMode.None;FormBorderStyle=FormBorderStyle.None;
         ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;
-        Text="TokenScope · 快捷操作";AccessibleName=Text;KeyPreview=true;DoubleBuffered=true;
-        Add("打开 TokenScope",()=>open(null),true);
-        Add("会话库",()=>open("sessions"));
-        Add("数据健康",()=>open("health"));
-        Add(svc.Busy?"同步中…":"立即同步",()=>service.Sync());
+        Text=Locale.Text("TokenScope · 快捷操作","TokenScope · Quick actions");AccessibleName=Text;KeyPreview=true;DoubleBuffered=true;
+        Add(Locale.Text("打开 TokenScope","Open TokenScope"),()=>open(null),true);
+        Add(Locale.Text("会话库","Sessions"),()=>open("sessions"));
+        Add(Locale.Text("数据健康","Data health"),()=>open("health"));
+        Add(svc.Busy?Locale.Text("同步中…","Syncing…"):Locale.Text("立即同步","Sync now"),()=>service.Sync());
         buttons[3].Enabled=!svc.Busy;
-        Add("退出 TokenScope",quit);
+        Add(Locale.Text("退出 TokenScope","Quit TokenScope"),quit);
         LayoutPanel();
         Deactivate+=(_,_)=>{if(!IsDisposed && Visible)Close();};
         DpiChanged+=(_,_)=>LayoutPanel();
@@ -141,9 +141,9 @@ sealed class QuickPanel:Form
         }
         Ink.Mark(g,Box(18,16,25,25),dark);
         Ink.Text(g,"TokenScope",Box(52,14,143,28),ink,Px(16),true);
-        Ink.Text(g,"今日",Box(230,14,42,30),muted,Px(12));
-        Ink.Text(g,"Token",Box(20,56,114,20),muted,Px(12));
-        Ink.Text(g,"请求数",Box(148,56,114,20),muted,Px(12));
+        Ink.Text(g,Locale.Text("今日","Today"),Box(230,14,42,30),muted,Px(12));
+        Ink.Text(g,Locale.Text("Token","Tokens"),Box(20,56,114,20),muted,Px(12));
+        Ink.Text(g,Locale.Text("请求数","Requests"),Box(148,56,114,20),muted,Px(12));
         Ink.Text(g,tokens,Box(20,75,123,30),ink,Px(20),true);
         Ink.Text(g,requests,Box(148,75,116,30),ink,Px(20),true);
     }
@@ -172,18 +172,18 @@ sealed class LoadFailure:Control
     {
         dark=dim;DoubleBuffered=true;
         BackColor=Ink.Tone(dim?22:255);
-        retry=new InkButton("重新加载",dim,true,again);
-        close=new InkButton("收至托盘",dim,false,dismiss);
+        retry=new InkButton(Locale.Text("重新加载","Reload"),dim,true,again);
+        close=new InkButton(Locale.Text("收至托盘","Hide to tray"),dim,false,dismiss);
         Controls.AddRange([retry,close]);
-        Dock=DockStyle.Fill;AccessibleName="TokenScope 窗口加载失败";
+        Dock=DockStyle.Fill;AccessibleName=Locale.Text("TokenScope 窗口加载失败","TokenScope window failed to load");
     }
     protected override void OnPaint(PaintEventArgs e)
     {
         int Px(int n)=>n*DeviceDpi/96;
         int x=Width/2,y=Height/2;
         Ink.Mark(e.Graphics,new Rectangle(x-Px(20),y-Px(100),Px(40),Px(40)),dark);
-        Ink.Text(e.Graphics,"TokenScope 无法加载窗口",new Rectangle(0,y-Px(44),Width,Px(36)),Ink.Tone(dark?240:20),Px(21),true,true);
-        Ink.Text(e.Graphics,"请检查 WebView2 运行时和安装文件。",new Rectangle(0,y,Width,Px(24)),Ink.Tone(dark?180:95),Px(14),false,true);
+        Ink.Text(e.Graphics,Locale.Text("TokenScope 无法加载窗口","TokenScope could not load the window"),new Rectangle(0,y-Px(44),Width,Px(36)),Ink.Tone(dark?240:20),Px(21),true,true);
+        Ink.Text(e.Graphics,Locale.Text("请检查 WebView2 运行时和安装文件。","Check the WebView2 runtime and installation files."),new Rectangle(0,y,Width,Px(24)),Ink.Tone(dark?180:95),Px(14),false,true);
         retry.SetBounds(x-Px(116),y+Px(50),Px(110),Px(38));
         close.SetBounds(x+Px(6),y+Px(50),Px(110),Px(38));
     }

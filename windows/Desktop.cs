@@ -158,7 +158,7 @@ sealed partial class MainWindow:Form
                     Indexer.Log(failure);
                     if(!IsDisposed && web.Source==Site){
                         using var d=JsonDocument.Parse(raw);
-                        web.PostWebMessageAsJson(JsonSerializer.Serialize(new{id=d.RootElement.N("id"),ok=false,error="操作未完成。"}));
+                        web.PostWebMessageAsJson(JsonSerializer.Serialize(new{id=d.RootElement.N("id"),ok=false,error=Locale.Text("操作未完成。","The operation could not be completed.")}));
                     }
                 }
             };
@@ -218,7 +218,7 @@ sealed partial class MainWindow:Form
             await VerifyAction(Click("settings","channels"),"document.querySelectorAll('[data-act=source]').length>=1");
             await VerifyAction(Click("healthTab","wsl"),"document.querySelector('[data-act=healthTab][data-id=wsl].on')");
             await VerifyAction(Click("settings","ai"),"document.querySelector('[name=arg]')");
-            await VerifyAction(Click("protocol","cli"),"document.querySelector('.ts-out').textContent.includes('--days')");
+            await VerifyAction(Click("protocol","cli"),"document.querySelector('.ts-out').textContent.includes('--hours 24')");
             await VerifyAction(Click("run"),"document.querySelector('#response')?.textContent.includes('\"requests\"')");
             await VerifyAction(Click("settings","privacy"),"document.querySelector('[data-id=content]')");
             await VerifyAction(Click("page","sessions"),"document.querySelector('.session-pick')");
@@ -238,12 +238,28 @@ sealed partial class MainWindow:Form
             string Press(string selector)=>"(()=>{const b=document.querySelector('"+selector+"');if(!b)return false;b.click();return true})()";
             if(isolated){
                 ClientSize=new Size(1250*DeviceDpi/96,855*DeviceDpi/96);
+                await VerifyAction(Click("period","24h"),"document.querySelector('#rollingRange') && document.querySelectorAll('[data-bin]').length===24 && document.querySelector('.kpi[data-id=requests]').textContent.includes('40')");
+                await Snapshot("rolling");
+                await VerifyAction(Click("language","en"),"document.documentElement.lang==='en' && document.querySelector('h1').textContent==='Overview' && document.querySelector('#rollingRange')");
+                using(var settings=Db.Open(true))if(settings.Pref("language")!="en")throw new Exception("Language was not saved");
+                await Snapshot("rolling-en");
+                await VerifyAction(Click("page","experiments"),"document.querySelector('h1').textContent==='Compare' && document.querySelector('#rollingRange')");
+                await VerifyAction(Click("page","overview"),"document.querySelectorAll('[data-bin]').length===24");
+                await VerifyAction(Click("period","week"),"document.querySelectorAll('[data-bin]').length===7");
+                await Snapshot("week-en");
+                await VerifyAction(Click("page","analysis"),"document.querySelectorAll('.rank-main').length===10");
+                await VerifyAction(Click("expandStat"),"document.querySelectorAll('.rank-sub').length===2");
+                await Snapshot("channels-en");
+                await VerifyAction(Click("language","zh-CN"),"document.documentElement.lang==='zh-CN' && document.querySelectorAll('.rank-sub').length===2 && document.querySelector('h1').textContent==='用量分析'");
+                await VerifyAction(Click("home"),"document.querySelectorAll('[data-bin]').length===24");
                 await VerifyAction(Click("period","week"),"document.querySelectorAll('[data-bin]').length===7");
                 await Snapshot("week");
                 await VerifyAction(Click("page","analysis"),"document.querySelectorAll('.rank-main').length===10");
                 await VerifyAction(Click("expandStat"),"document.querySelectorAll('.rank-sub').length===2");
                 await Snapshot("channels");
                 await VerifyAction(Click("home"),"document.querySelectorAll('[data-bin]').length===24");
+                await VerifyAction(Click("period","24h"),"document.querySelector('#rollingRange')");
+                await VerifyAction(Click("language","en"),"document.querySelector('h1').textContent==='Overview' && document.querySelector('#rollingRange')");
             }
             await VerifyAction(Press("[data-frame=more]"),"document.querySelector('[role=menu]')");
             await VerifyAction(Press("[data-frame=more]"),"!document.querySelector('[role=menu]')");
@@ -263,7 +279,9 @@ sealed partial class MainWindow:Form
                 await VerifyAction(Press("#browseFolders"),"document.querySelector('#folderTree').hidden");
                 await VerifyAction("(()=>{document.querySelector('#fileFolder').value="+folder+";document.querySelector('#fileBase').value='"+f+"';document.querySelector('#saveForm').requestSubmit();return true})()","!document.querySelector('#saveForm')");
                 using var export=JsonDocument.Parse(File.ReadAllText(Path.Combine(path,f+".json")));
-                if(!export.RootElement.Flag("ok") || export.RootElement.Get("data").Get("channelModels").GetArrayLength()==0)
+                var exportData=export.RootElement.Get("data");
+                if(!export.RootElement.Flag("ok") || exportData.Get("channelModels").GetArrayLength()==0 ||
+                    exportData.N("hours")!=24 || exportData.N("end")-exportData.N("start")!=86400000 || exportData.Get("total").N("requests")!=40)
                     throw new Exception("Missing channel/model export");
                 await VerifyAction(Click("export"),"document.querySelector('#saveForm')");
                 await VerifyAction("(()=>{document.querySelector('#fileFolder').value="+folder+";document.querySelector('#fileBase').value='"+f+"';document.querySelector('#saveForm').requestSubmit();return true})()","document.querySelector('#saveInfo.warn')");
@@ -282,6 +300,22 @@ sealed partial class MainWindow:Form
                 quick.Close();
                 ClientSize=new Size(920*DeviceDpi/96,670*DeviceDpi/96);
                 await Snapshot("small");
+                if(await web.ExecuteScriptAsync("document.querySelector('.stats-bar .top-actions').getBoundingClientRect().bottom<=document.querySelector('#rollingRange').getBoundingClientRect().top")!="true")
+                    throw new Exception("Date range overlaps controls");
+                await VerifyAction(Click("drill"),"document.querySelectorAll('.ts-sess tbody tr').length===4 && document.querySelector('#scope').textContent.includes('Back to Overview')");
+                await Snapshot("scoped-en");
+                await VerifyAction(Click("returnUsage"),"document.querySelector('#rollingRange')");
+                await VerifyAction(Click("page","settings"),"document.querySelector('.ts-menu')");
+                await VerifyAction(Click("settings","channels"),"document.querySelector('[data-act=source]')");
+                if(await web.ExecuteScriptAsync("document.querySelector('#shell').innerText.includes('1 sessions')")!="false")
+                    throw new Exception("Channel session count must use the singular form");
+                await Snapshot("sources-en");
+                await VerifyAction(Click("page","health"),"document.querySelector('[data-act=rebuild]')");
+                await Snapshot("health-en");
+                await VerifyAction(Click("page","settings"),"document.querySelector('.ts-menu')");
+                await VerifyAction(Click("settings","general"),"document.querySelector('[data-act=setTheme]')");
+                await Snapshot("settings-en");
+                await VerifyAction(Press(".ts-panels [data-act=language][data-id=zh-CN]"),"document.documentElement.lang==='zh-CN' && document.querySelector('h1').textContent==='设置'");
                 if(await web.ExecuteScriptAsync("document.querySelector('#shell').scrollWidth<=innerWidth")!="true")throw new Exception("narrow layout");
             }
             else await VerifyAction(Press("[data-dismiss]"),"!document.querySelector('.ts-modal')");
@@ -321,7 +355,7 @@ sealed partial class MainWindow:Form
             await VerifyAction(Click("drill"),"document.querySelector('.session-pick') && document.querySelector('#scope')");
             await VerifyAction(Click("jump"),"!document.querySelector('#scope') && document.querySelector('[data-id=content]')");
             if(await web.ExecuteScriptAsync("!!document.body.dataset.failure")=="true")throw new Exception("View errors");
-            File.AppendAllText(Path.Combine(path,"smoke.log"),"Navigation, frame, controls, calendar, export and usage checks OK\nOK\n");
+            File.AppendAllText(Path.Combine(path,"smoke.log"),"Navigation, languages, rolling hours, frame, calendar, export and usage checks OK\nOK\n");
         }
         catch(Exception e){Environment.ExitCode=1;File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"smoke.log"),e.Message+"\n");}
         finally{exit();}

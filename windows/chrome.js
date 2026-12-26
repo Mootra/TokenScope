@@ -18,14 +18,18 @@ const frameIcons={
  more:pen('M4 10h.1M10 10h.1M16 10h.1').replace('stroke-width="1.5"','stroke-width="3"')
 };
 function cap(action,text){return `<button data-frame="${action}" aria-label="${text}" data-hint="${text}">${frameIcons[action]}</button>`}
-bar.innerHTML=`<div class="wordmark"><button aria-label="TokenScope 首页" data-act="home">${logo}<span>TokenScope</span></button></div>
-  <button id="findAll" aria-label="搜索会话"><span>${icon('search',15)} 搜索会话</span><kbd>Ctrl F</kbd></button>
-  <div id="frameButtons">${cap('more','窗口菜单')}<i></i>${cap('minimize','最小化')}${cap('maximize','最大化')}${cap('close','关闭到托盘')}</div>`;
+function renderBar(){
+  bar.innerHTML=`<div class="wordmark"><button aria-label="${T('TokenScope 首页')}" data-act="home">${logo}<span>TokenScope</span></button></div>
+  <button id="findAll" aria-label="${T('搜索会话')}"><span>${icon('search',15)} ${T('搜索会话')}</span><kbd>Ctrl F</kbd></button>
+  <div id="frameButtons"><button class="language-btn" aria-label="${english?'简体中文':'English'}" data-hint="${english?'简体中文':'English'}" ${actions('language',english?'zh-CN':'en')}>${english?'中文':'EN'}</button>${cap('more',T('窗口菜单'))}<i></i>${cap('minimize',T('最小化'))}${cap('maximize',T('最大化'))}${cap('close',T('关闭到托盘'))}</div>`;
+  setWindowState({maximized:windowMax});
+}
+renderBar();
 function setWindowState(m){
   windowMax=m.maximized;
   const el=$('[data-frame=maximize]');
   el.innerHTML=windowMax?frameIcons.restore:frameIcons.maximize;
-  el.setAttribute('aria-label',el.dataset.hint=windowMax?'还原':'最大化');
+  el.setAttribute('aria-label',el.dataset.hint=windowMax?T('还原'):T('最大化'));
   if(m.menu)showWindowMenu();
 }
 async function searchFocus(){
@@ -69,7 +73,7 @@ function floated(anchor,html,extra=''){
 function showWindowMenu(){
   if(sheet)return;
   const anchor=$('[data-frame=more]');
-  const entries=[['minimize','最小化'],['maximize',windowMax?'还原':'最大化'],['close','收至托盘'],['exit','退出 TokenScope']];
+  const entries=[['minimize',T('最小化')],['maximize',windowMax?T('还原'):T('最大化')],['close',T('收至托盘')],['exit',T('退出 TokenScope')]];
   const box=floated(anchor,`<div role="menu">${entries.map(([k,v])=>`<button role="menuitem" data-frame="${k}">${k==='exit'?icon('stop',16):k==='maximize'&&windowMax?frameIcons.restore:frameIcons[k]}${v}</button>`).join('')}</div>`,'frame-menu');
   $('button',box).focus({preventScroll:true});
 }
@@ -78,14 +82,14 @@ function choose(anchor){
   if(!x)return;
   const searchable=x.items.length>7;
   const list=`<div id="choiceList" role="listbox" aria-label="${esc(x.title)}"></div>`;
-  const box=floated(anchor,(searchable?`<label class="picker-search">${icon('search',15)}<input spellcheck="false" autocomplete="off" placeholder="${key==='channel'?'查找渠道':key==='model'?'查找模型':'搜索选项'}" aria-label="筛选选项"></label>`:'')+list,'choices');
+  const box=floated(anchor,(searchable?`<label class="picker-search">${icon('search',15)}<input spellcheck="false" autocomplete="off" placeholder="${key==='channel'?T('查找渠道'):key==='model'?T('查找模型'):T('搜索选项')}" aria-label="${T('筛选选项')}"></label>`:'')+list,'choices');
   const search=$('input',box);
   function populate(){
     const value=search?.value.trim().toLowerCase()||'';
     const rows=x.items.filter(([k,v])=>(k+' '+v).toLowerCase().includes(value));
     const list=$('#choiceList',box);
     list.innerHTML=rows.map(([k,v])=>`<button id="opt-${x.items.findIndex(e=>e[0]===k)}" data-key="${esc(k)}" role="option" aria-selected="${k===x.value}" tabindex="-1">
-      <span>${esc(v)}</span>${k===x.value?icon('check',15):''}</button>`).join('')||'<div class="no-choice">没有匹配项</div>';
+      <span>${esc(v)}</span>${k===x.value?icon('check',15):''}</button>`).join('')||`<div class="no-choice">${T('没有匹配项')}</div>`;
     for(const el of $$('button',list))el.onclick=()=>{hidePopup();selectValue(key,el.dataset.key)};
     const active=$('[aria-selected=true]',list)||$('button',list);
     if(active){active.classList.add('current');list.scrollTop=Math.max(0,active.offsetTop-list.offsetTop-90)}
@@ -110,54 +114,54 @@ function dialog(label,html,extra=''){
   hidePopup(false);dismissSheet(false);clearHint();
   const active=document.activeElement;
   sheetRoot.innerHTML=`<div class="ts-shade"><div class="ts-modal ${extra}" tabindex="-1" role="dialog" aria-labelledby="modalLabel" aria-modal="true">
-    <div class="pair modal-head"><h2 id="modalLabel">${esc(label)}</h2><button class="ico" data-dismiss aria-label="关闭">${icon('close',16)}</button></div>${html}</div></div>`;
+    <div class="pair modal-head"><h2 id="modalLabel">${esc(label)}</h2><button class="ico" data-dismiss aria-label="${T('关闭')}">${icon('close',16)}</button></div>${html}</div></div>`;
   const box=$('.ts-modal',sheetRoot);
   sheet={box,focus:active};$('#shell').inert=true;
   $('.ts-shade').onclick=e=>{if(e.target===e.currentTarget||e.target.closest('[data-dismiss]'))dismissSheet()};
   (box.querySelector('[data-first]')||box).focus({preventScroll:true});return box;
 }
-const modalFoot=(txt,attr='')=>`<div class="modal-foot"><button class="btn" data-dismiss>取消</button><button class="btn primary" data-accept ${attr}>${txt}</button></div>`;
+const modalFoot=(txt,attr='')=>`<div class="modal-foot"><button class="btn" data-dismiss>${T('取消')}</button><button class="btn primary" data-accept ${attr}>${txt}</button></div>`;
 function askRebuild(){
-  const box=dialog('完整重扫',`<p class="modal-note">重新读取已启用渠道的会话和压缩归档。期间磁盘使用量会增加，原始文件会保留。</p>${modalFoot('开始重扫')}`);
+  const box=dialog(T('完整重扫'),`<p class="modal-note">${T('重新读取已启用渠道的会话和压缩归档。期间磁盘使用量会增加，原始文件会保留。')}</p>${modalFoot(T('开始重扫'))}`);
   $('[data-accept]',box).onclick=()=>{dismissSheet();act('rebuild','confirmed').catch(fail)};
 }
 function folderInfo(id){
   const x=boot.sources.find(e=>e.id===id);
   if(!x)return;
-  const box=dialog(channelName(x),`<div class="modal-note">本地路径</div><div class="path-info">${esc(x.root)}</div><div class="modal-foot"><button class="btn primary" data-copy-folder>${icon('copy')}复制路径</button></div>`);
-  $('[data-copy-folder]',box).onclick=async()=>{await call('copy',{value:x.root});dismissSheet();toast('路径已复制')};
+  const box=dialog(channelName(x),`<div class="modal-note">${T('本地路径')}</div><div class="path-info">${esc(x.root)}</div><div class="modal-foot"><button class="btn primary" data-copy-folder>${icon('copy')}${T('复制路径')}</button></div>`);
+  $('[data-copy-folder]',box).onclick=async()=>{await call('copy',{value:x.root});dismissSheet();toast(T('路径已复制'))};
 }
 async function showExport(){
-  const filters=filter();
+  const filters={...displayedFilter(),hourBuckets:!!payload.hours};
   const places=await call('places');
-  const initial=places['下载']||places['文档']||Object.values(places)[0]||'';
-  const box=dialog('导出用量统计',`<form id="saveForm" novalidate>
-    <label class="field-label" for="fileBase">文件名</label>
+  const initial=places[T('下载')]||places[T('文档')]||Object.values(places)[0]||'';
+  const box=dialog(T('导出用量统计'),`<form id="saveForm" novalidate>
+    <label class="field-label" for="fileBase">${T('文件名')}</label>
     <div class="save-field"><input id="fileBase" spellcheck="false" autocomplete="off" data-first maxlength="120" value="TokenScope-${day(0)}"><span>.json</span></div>
-    <label class="field-label" for="fileFolder">保存位置</label>
-    <div class="save-field">${icon('folder',16)}<input id="fileFolder" spellcheck="false" autocomplete="off" value="${esc(initial)}"><button type="button" id="browseFolders" aria-expanded="false" aria-controls="folderTree">浏览</button></div>
+    <label class="field-label" for="fileFolder">${T('保存位置')}</label>
+    <div class="save-field">${icon('folder',16)}<input id="fileFolder" spellcheck="false" autocomplete="off" value="${esc(initial)}"><button type="button" id="browseFolders" aria-expanded="false" aria-controls="folderTree">${T('浏览')}</button></div>
     <div class="folder-choices">${Object.entries(places).map(([name,path])=>`<button type="button" data-dir="${esc(path)}">${esc(name)}</button>`).join('')}</div>
     <div id="folderTree" hidden></div>
-    <div role="status" id="saveInfo">按当前筛选条件导出，不包含会话正文。</div>
-    <div class="modal-foot"><button class="btn" type="button" data-dismiss>取消</button><button type="submit" class="btn primary" data-accept>${icon('download')}保存</button></div></form>`,'export-sheet');
+    <div role="status" id="saveInfo">${T('按当前筛选条件导出，不包含会话正文。')}</div>
+    <div class="modal-foot"><button class="btn" type="button" data-dismiss>${T('取消')}</button><button type="submit" class="btn primary" data-accept>${icon('download')}${T('保存')}</button></div></form>`,'export-sheet');
   const field=$('#fileFolder',box),name=$('#fileBase',box),hint=$('#saveInfo',box);
   const reflect=()=>$$('[data-dir]',box).forEach(el=>el.setAttribute('aria-pressed',el.dataset.dir===field.value));
   const tree=$('#folderTree',box),browse=$('#browseFolders',box);
   let job=0;
   function expanded(on){
-    ++job;tree.hidden=!on;browse.setAttribute('aria-expanded',String(on));browse.textContent=on?'收起':'浏览';
+    ++job;tree.hidden=!on;browse.setAttribute('aria-expanded',String(on));browse.textContent=on?T('收起'):T('浏览');
   }
   async function loadFolder(folder){
     expanded(true);const id=job;
-    tree.textContent='读取中…';
+    tree.textContent=T('读取中…');
     const info=await call('folders',{folder});
     if(id!==job||!box.isConnected)return;
     if(info.error){tree.textContent=info.error;return}
     field.value=info.path;reflect();
     const prefix=info.path.endsWith('\\')?info.path:info.path+'\\';
-    tree.innerHTML=(info.parent?`<button type="button" data-folder="${esc(info.parent)}">${icon('left',14)}上一级</button>`:'')+
+    tree.innerHTML=(info.parent?`<button type="button" data-folder="${esc(info.parent)}">${icon('left',14)}${T('上一级')}</button>`:'')+
       info.items.map(item=>`<button type="button" data-folder="${esc(prefix+item)}">${icon('folder',15)}<span class="shorten">${esc(item)}</span></button>`).join('')+
-      (info.items.length===0?'<small>没有可浏览的子文件夹</small>':info.limited?'<small>已列出 1,000 项，可直接输入路径。</small>':'');
+      (info.items.length===0?`<small>${T('没有可浏览的子文件夹')}</small>`:info.limited?`<small>${T('已列出 1,000 项，可直接输入路径。')}</small>`:'');
     tree.scrollTop=0;
   }
   browse.onclick=()=>tree.hidden?loadFolder(field.value):expanded(false);
@@ -173,13 +177,13 @@ async function showExport(){
       const result=await call('export',{filters,folder:field.value,filename:name.value});
       if(!box.isConnected)return;
       if(result.error){hint.textContent=result.error;hint.classList.add('warn');name.focus();return}
-      dismissSheet();toast('已保存 '+result.path.split('\\').at(-1));
+      dismissSheet();toast(T('已保存 ')+result.path.split('\\').at(-1));
     }catch(err){hint.textContent=err.message}finally{submit.disabled=false}
   };
 }
 
 function calendar(){
-  const box=dialog('自定义日期',`<div id="calPeriod"></div><div id="calendar"></div>${modalFoot('应用日期')}`,'dates-sheet');
+  const box=dialog(T('自定义日期'),`<div id="calPeriod"></div><div id="calendar"></div>${modalFoot(T('应用日期'))}`,'dates-sheet');
   const today=day(0);
   let start=S.from,end=S.to;
   const monthOf=s=>new Date(s+'T12:00:00');
@@ -187,10 +191,10 @@ function calendar(){
   const move=(d,i)=>new Date(d.getFullYear(),d.getMonth()+i,1,12);
   let month=first(monthOf(end));
   const lastMonth=first(new Date());
-  const days=['一','二','三','四','五','六','日'];
+  const days=[T('一'),T('二'),T('三'),T('四'),T('五'),T('六'),T('日')];
   function drawMonth(){
     const prev=move(month,-1);
-    $('#calPeriod',box).innerHTML=`<span>${start.replaceAll('-',' / ')}</span>${icon('right',14)}<span>${end?end.replaceAll('-',' / '):'选择结束日期'}</span>`;
+    $('#calPeriod',box).innerHTML=`<span>${start.replaceAll('-',' / ')}</span>${icon('right',14)}<span>${end?end.replaceAll('-',' / '):T('选择结束日期')}</span>`;
     const section=d=>{
       const spacer=(d.getDay()+6)%7;
       const count=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
@@ -198,12 +202,13 @@ function calendar(){
         const date=dateText(new Date(d.getFullYear(),d.getMonth(),i+1,12));
         return `<button data-day="${date}" aria-label="${date}" aria-pressed="${date===start||date===end}" class="date-cell ${date>start&&date<end?'between':''} ${date===today?'today':''}" ${date>today?'disabled':''}>${i+1}</button>`;
       }).join('');
-      return `<div class="calendar-month"><h3>${d.getFullYear()} 年 ${d.getMonth()+1} 月</h3><div class="cal-grid">${days.map(s=>`<small>${s}</small>`).join('')}${'<span></span>'.repeat(spacer)}${cells}</div></div>`;
+      const heading=d.toLocaleDateString(english?'en-US':'zh-CN',{year:'numeric',month:'long'});
+      return `<div class="calendar-month"><h3>${heading}</h3><div class="cal-grid">${days.map(s=>`<small>${s}</small>`).join('')}${'<span></span>'.repeat(spacer)}${cells}</div></div>`;
     };
     const grid=$('#calendar',box);
-    grid.innerHTML=`<button data-month="-1" class="ico" aria-label="上个月" ${prev.getFullYear()<=2000?'disabled':''}>${icon('left',15)}</button>${section(prev)}${section(month)}
-      <button data-month="1" class="ico" aria-label="下个月" ${month>=lastMonth?'disabled':''}>${icon('right',15)}</button>`;
-    $('[data-accept]',box).textContent=end?'应用日期':'仅选当天';
+    grid.innerHTML=`<button data-month="-1" class="ico" aria-label="${T('上个月')}" ${prev.getFullYear()<=2000?'disabled':''}>${icon('left',15)}</button>${section(prev)}${section(month)}
+      <button data-month="1" class="ico" aria-label="${T('下个月')}" ${month>=lastMonth?'disabled':''}>${icon('right',15)}</button>`;
+    $('[data-accept]',box).textContent=end?T('应用日期'):T('仅选当天');
   }
   drawMonth();
   $('#calendar',box).onclick=e=>{

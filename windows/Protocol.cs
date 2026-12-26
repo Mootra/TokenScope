@@ -18,14 +18,15 @@ static class Protocol
         ["project"]="Project name",["model"]="Model ID",["query"]="Session ID, project, model or channel",
         ["id"]="Session ID",["view"]="overview, live, sessions, analysis, experiments, health or settings",
         ["limit"]="Page size 1-100",["offset"]="Page offset",["days"]="Recent local calendar days (1-3660)",
-        ["estimated"]="Include context estimates (default false)"
+        ["estimated"]="Include context estimates (default false)",
+        ["hours"]="Rolling window in elapsed hours (1 to 24). Use instead of days, from or to."
     };
     public static readonly Dictionary<string,(string Desc,string Keys)> Methods=new(){
-        ["get_usage"]=("Get local usage and estimated USD by channel, model, project and channel-model pair (channelModels), default today. No message bodies.","channel project model from to days estimated"),
+        ["get_usage"]=("Get local usage and estimated USD by channel, model, project and channel-model pair (channelModels), default today. No message bodies.","channel project model from to days hours estimated"),
         ["search_sessions"]=("Search indexed session metadata. Returns all dates by default.","query channel project model from to days limit offset"),
         ["get_session"]=("Get metadata, linked sessions, and request usage by session ID.","id limit offset"),
-        ["analyze_cache"]=("Compare cached reads, cache writes, and new input by model and source.","channel project model from to days estimated"),
-        ["compare_models"]=("Compare actual requests, tokens, cache ratios and estimated cost by model.","channel project from to days estimated"),
+        ["analyze_cache"]=("Compare cached reads, cache writes, and new input by model and source.","channel project model from to days hours estimated"),
+        ["compare_models"]=("Compare actual requests, tokens, cache ratios and estimated cost by model.","channel project from to days hours estimated"),
         ["list_sources"]=("List detected sources and their local sync status.",""),
         ["diagnose"]=("Check sync progress, rejected rows, missing prices and duplication.",""),
         ["sync_now"]=("Start a local incremental scan if the user has enabled this action.",""),
@@ -35,7 +36,7 @@ static class Protocol
         name=x.Key,description=x.Value.Desc,
         inputSchema=new{type="object",additionalProperties=false,
             properties=x.Value.Keys.Split(' ',StringSplitOptions.RemoveEmptyEntries).ToDictionary(k=>k,k=>new{
-                type=k is "limit" or "offset" or "days"?"integer":k=="estimated"?"boolean":"string",description=Field[k]}),
+                type=k is "limit" or "offset" or "days" or "hours"?"integer":k=="estimated"?"boolean":"string",description=Field[k]}),
             required=x.Key=="get_session"?new[]{"id"}:Array.Empty<string>()}
     }).ToArray();
 

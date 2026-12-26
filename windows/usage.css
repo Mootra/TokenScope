@@ -1,4 +1,51 @@
+.topbar.stats-bar {height:auto}
 .stats-bar .top-actions {min-width:0}
+#frameButtons .language-btn {font-size:12px;font-weight:600;letter-spacing:.02em;width:38px;color:var(--muted)}
+#frameButtons .language-btn:hover {color:var(--ink)}
+#chromeBar:has(+ #shell[inert]) .language-btn {pointer-events:none;opacity:.5}
+.ts-sess .ts-page button {flex:none}
+#rollingRange {font-variant-numeric:tabular-nums}
+.ts-tooltip b {white-space:nowrap}
+.ts-status small {line-height:1.45}
+:lang(en) .ts-row .btn {flex-shrink:0}
+:lang(en) .dashboard .mix .seg button {padding-inline:5px}
+:lang(en) .ts-caption {line-height:1.6}
+:lang(en) .ts-channels .ts-row {grid-template-columns:minmax(140px,1.35fr) minmax(110px,.6fr) minmax(105px,.6fr) minmax(115px,.63fr) 44px}
+:lang(en) .rank-table th button {font-size:11.5px}
+:lang(en) #findAll {white-space:nowrap;gap:7px;min-width:190px}
+:lang(en) .ts-menu .nav {white-space:normal;min-height:40px;height:auto}
+:lang(en) .sidefoot .nav {gap:6px;padding-inline:5px}
+@media(max-width:1320px){
+ .stats-bar .seg button {padding-inline:8px}
+ :lang(en) .stats-bar .seg button {padding-inline:6px}
+ :lang(en) .stats-bar .ts-picker {max-width:150px}
+ :lang(en) .stats-bar .ts-picker[name=model] {max-width:126px}
+}
+@media(max-width:1230px){
+ .stats-bar:lang(en) {flex-wrap:wrap;gap:12px;padding-block:16px}
+ .stats-bar:lang(en) .top-actions {width:100%;display:flex;justify-content:flex-start}
+ .stats-bar:lang(en) .ts-picker {min-width:0;max-width:215px;flex:auto}
+ .stats-bar:lang(en) .ts-picker[name=model] {max-width:190px}
+ .stats-bar:lang(en) .seg {margin-left:auto}
+ :lang(en) .dashboard .mix .section-head {gap:10px}
+ :lang(en) .dashboard .trend .seg button {padding-inline:7px}
+ :lang(en) .dashboard .section-head h2 {font-size:14px}
+}
+@media(max-width:1120px) {
+ .stats-bar {flex-wrap:wrap;gap:12px;padding-block:15px}
+ .stats-bar .top-actions {width:100%}
+ .stats-bar .ts-picker {min-width:0;flex:auto}
+ .stats-bar .seg {margin-left:auto}
+ :lang(en) .dashboard .mix .section-head {flex-wrap:wrap}
+ :lang(en) .dashboard .trend .section-head {gap:7px;flex-wrap:wrap}
+ :lang(en) .ts-channels .ts-row {grid-template-columns:minmax(140px,1.35fr) minmax(105px,.6fr) minmax(105px,.6fr) minmax(115px,.63fr) 44px}
+ :lang(en) .ts-menu .nav {gap:6px}
+}
+@media(max-width:1000px) {
+ :lang(en) .ts-channels .ts-row {grid-template-columns:minmax(135px,1.4fr) 1fr 1fr 40px}
+ :lang(en) .stats-bar .ts-picker {padding-inline:6px}
+ :lang(en) .ts-sess .ts-tabs .seg button {padding-inline:5px}
+}
 .stats-bar h1,.stats-bar .btn,.stats-bar .seg button {white-space:nowrap}
 .stats-bar .ts-picker {max-width:clamp(128px,15vw,238px)}
 .stats-bar .ts-picker[name=model] {max-width:clamp(108px,14vw,213px)}

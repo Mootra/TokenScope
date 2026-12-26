@@ -1,5 +1,7 @@
 # 贡献指南
 
+简体中文 · [English](CONTRIBUTING.en.md)
+
 欢迎提交新的日志格式、统计差异和界面问题。报告问题时请写明 TokenScope 版本、Windows 版本、客户端及运行环境，并说明复现步骤、预期结果和实际结果。涉及用量差异时，请注明时间范围、是否包含上下文估算和缺价情况。
 
 请使用能复现问题的最小模拟数据。原始会话、数据库和配置文件可能包含项目名、账户信息或对话正文，请勿直接上传。
@@ -35,7 +37,11 @@ $work = Join-Path $env:TEMP ("TokenScope-" + [guid]::NewGuid().ToString('N'))
 .\windows\verify-windows.ps1 -Work $work
 ```
 
-测试副本使用独立的用户目录、数据库、WebView2 配置和命名管道，关闭 WSL 采集。它生成 10 个模拟渠道，分别检查命令行、MCP、窗口启动与恢复、分组统计、会话筛选和导出。界面截图保存在 `$work\isolation\build-output\dist`。没有图形桌面的环境可加 `-Headless`，只运行数据与接口测试。
+测试副本使用独立的用户目录、数据库、WebView2 配置和命名管道，关闭 WSL 采集。它生成 10 个模拟渠道，分别检查命令行、MCP、窗口启动与恢复、语言切换、滚动时间范围、分组统计、会话筛选和导出。界面截图保存在 `$work\isolation\build-output\dist`。没有图形桌面的环境可加 `-Headless`，只运行数据与接口测试。
+
+## 界面语言
+
+网页界面通过 `T()` 读取 `windows/web/i18n.js` 的文案，托盘和桌面提示通过 `Locale.Text()` 选择语言。项目名、模型标识和会话内容保留原文。修改界面时请检查两种语言下的窄窗口布局。
 
 ## 合并请求
 

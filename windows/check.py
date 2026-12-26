@@ -44,6 +44,25 @@ try:
         print(args[0],t['requests'],len(d['series']),round(time.perf_counter()-before,2),flush=True)
         check_breakdown(d)
         print('channels / models / pairs',len(d['channels']),len(d['models']),len(d['channelModels']),flush=True)
+    before_ms=int(time.time()*1000)
+    rolling=cli('usage','--hours','24')
+    assert rolling['end']-rolling['start']==86_400_000
+    assert before_ms<=rolling['end']<=int(time.time()*1000)
+    assert all(0<=r['bucket']<24 for r in rolling['series'])
+    check_breakdown(rolling)
+    bounded=cli('usage','--from',str(rolling['start']),'--to',str(rolling['end']))
+    for field in ('total','channels','channelModels','models','projects'):
+        assert bounded[field]==rolling[field],field
+    if process:
+        assert rolling['total']['requests']==40
+        assert [r['bucket'] for r in rolling['series']]==[3,14,20,23]
+        one=cli('usage','--hours','1')
+        assert one['total']['requests']==10 and [r['bucket'] for r in one['series']]==[0]
+        for arg in ('0','25','1.5'):
+            cli('usage','--hours',arg,ok=False)
+        cli('usage','--hours','24','--from','00:00',ok=False)
+    cli('usage','--hours','24','--days','1',ok=False)
+    print('Last 24 hours OK',rolling['total']['requests'],flush=True)
     historic=cli('usage','--days','3660')
     check_breakdown(historic)
     if process:
@@ -71,6 +90,11 @@ try:
     p.stdin.write(b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
     assert len(rpc('tools/list',{})['result']['tools'])==9
     assert not rpc('tools/call',{'name':'get_usage','arguments':{'days':7}})['result']['isError']
+    for tool in ('get_usage','analyze_cache','compare_models'):
+        result=rpc('tools/call',{'name':tool,'arguments':{'hours':24}})['result']
+        assert not result['isError']
+        report=json.loads(result['content'][0]['text'])['data']
+        assert report['hours']==24 and report['end']-report['start']==86_400_000
     assert 'error' in rpc('tools/call',{'name':'messages'})
     print('MCP OK',flush=True)
     if '--readonly' in sys.argv:

@@ -18,8 +18,8 @@ Console.InputEncoding=new UTF8Encoding(false);
 var options=new JsonSerializerOptions{WriteIndented=!args.Contains("--json")};
 if(args[0] is "help" or "--help"){
     Console.WriteLine("""
-        TokenScope 0.3 · local CLI / MCP
-        tokenscope usage [--today | --days 7 | --from 20:30 --to 20:35] [--channel Codex] [--model ID] [--json]
+        TokenScope 0.4 · local CLI / MCP
+        tokenscope usage [--today | --hours 24 | --days 7 | --from 20:30 --to 20:35] [--channel Codex] [--model ID] [--json]
         tokenscope sessions search [text] [--limit 20] [--offset 0]
         tokenscope sessions get <id>
         tokenscope cache | compare | sources | doctor | sync | open [sessions] | mcp
@@ -50,7 +50,7 @@ try
             map[method switch{"open_view"=>"view","get_session"=>"id",_=>"query"}]=key;continue;
         }
         key=key[2..];var val=args[++pos];
-        map[key]=key is "limit" or "offset" or "days"?int.Parse(val):val;
+        map[key]=key is "limit" or "offset" or "days" or "hours"?int.Parse(val):val;
     }
     var response=await Protocol.Call(method,cmd=="call"?JsonSerializer.Deserialize<JsonElement>(args.ElementAtOrDefault(2)??"{}"):map);
     Console.WriteLine(JsonSerializer.Serialize(response,options));
@@ -81,7 +81,7 @@ static async Task Mcp()
             if(method=="initialize")
             {
                 var v=p.GetProperty("protocolVersion").GetString();
-                result=new{protocolVersion=versions.Contains(v)?v:versions[0],capabilities=new{tools=new{}},serverInfo=new{name="TokenScope",version="0.3.0"}};
+                result=new{protocolVersion=versions.Contains(v)?v:versions[0],capabilities=new{tools=new{}},serverInfo=new{name="TokenScope",version="0.4.0"}};
                 initialized=true;
             }
             else if(method=="ping")result=new{};

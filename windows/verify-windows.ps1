@@ -28,7 +28,7 @@ $dist=Join-Path $built 'dist'
 [void][IO.Directory]::CreateDirectory("$dist\test-home\Roaming")
 [void][IO.Directory]::CreateDirectory("$dist\test-home\.codex\sessions\2026")
 $today=[DateTimeOffset]::Now
-$ages=0,0,0,0,1,2,2,2,2,2,3,3,4,4,4,5,6,6,6
+$ages=0,0.13,0.39,0.86,1.1,1.35,2,2,2,2,3,3,4,4,4,5,6,6,6
 [void][IO.Directory]::CreateDirectory("$dist\TokenScope")
 $rates=foreach ($name in 'model-shared','model-1','model-2','model-3'){
     @{modelId=$name;inputCostPerMillion=2;outputCostPerMillion=8;cacheReadCostPerMillion=0.2;cacheCreationCostPerMillion=2}

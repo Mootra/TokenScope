@@ -1,5 +1,5 @@
 """Compile the original Elastic UI shell and motion helpers without any demo state."""
-import struct, sys, zlib, pathlib
+import json, pathlib, re, struct, sys, zlib
 root=pathlib.Path(__file__).resolve().parent
 out=pathlib.Path(sys.argv[1])
 out.mkdir(parents=True,exist_ok=True)
@@ -11,8 +11,15 @@ slots={
     'scripts':bundle(['app.js','chrome.js','usage.js']),
 }
 for name in ['elastic/render.css','elastic/fragments.js','elastic/NOTICE.txt',
-             'base.css','monochrome.css','workspace.css','components.js','motion.js']:
+             'base.css','monochrome.css','workspace.css','i18n.js','components.js','motion.js']:
     slots[name]=(web/name).read_text('utf-8')
+# The English catalog is a JSON object inside the JavaScript module. Catch
+# untranslated UI labels while building, including those behind closed menus.
+labels, _ = json.JSONDecoder().raw_decode(slots['i18n.js'].split('const englishLabels=Object.freeze(',1)[1].lstrip())
+used = set(re.findall(r"\bT\('([^'\n]+)'", slots['scripts']+slots['components.js']))
+missing = sorted(label for label in used if not labels.get(label))
+if missing:
+    raise ValueError(f'Missing English labels: {missing}')
 html=(web/'index.html').read_text('utf-8')
 for key,data in slots.items():
     placeholder='@@'+key+'@@'

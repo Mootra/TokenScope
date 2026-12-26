@@ -20,6 +20,7 @@ static class Program
                 return 0;
             }
             Db.Init();
+            using(var db=Db.Open(true))Locale.Language=db.Pref("language","zh-CN");
             if(args.Contains("--index"))
             {
                 using var cancel=new CancellationTokenSource();

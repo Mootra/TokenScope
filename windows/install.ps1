@@ -28,7 +28,7 @@ foreach ($name in $files) {
 [void][IO.Directory]::CreateDirectory($dest)
 [void][IO.Directory]::CreateDirectory($homeDir)
 [void][IO.Directory]::CreateDirectory((Join-Path $dest 'www'))
-[IO.File]::WriteAllText("$dest\TokenScope.install",'TokenScope Windows x64 0.3.0')
+[IO.File]::WriteAllText("$dest\TokenScope.install",'TokenScope Windows x64 0.4.0')
 foreach ($name in $files) {
     $target=Join-Path $dest $name
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $target))
