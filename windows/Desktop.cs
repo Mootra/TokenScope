@@ -1,0 +1,329 @@
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+using System.Text.Json;
+using System.Diagnostics;
+using System.Drawing;
+
+namespace TokenScope;
+
+sealed class Tray:ApplicationContext
+{
+    readonly Control ui=new();
+    readonly Service service;
+    readonly NotifyIcon icon;
+    readonly RegisteredWaitHandle wake;
+    readonly bool test;
+    MainWindow? window;
+    QuickPanel? quick;
+    public Tray(EventWaitHandle signal,bool silent,bool verify)
+    {
+        test=verify;
+        _=ui.Handle;
+        service=new Service((page,id)=>ui.BeginInvoke(()=>Show(page,id)));
+        Application.ThreadException+=OnUiError;
+        icon=new NotifyIcon{Text="TokenScope",Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),Visible=!test};
+        icon.MouseClick+=(_,e)=>{
+            if(e.Button==MouseButtons.Left)Show();
+            if(e.Button==MouseButtons.Right){
+                quick?.Close();
+                quick=new QuickPanel(service,p=>Show(p),ExitThread);
+                quick.Popup(Control.MousePosition);
+            }
+        };
+        icon.MouseDoubleClick+=(_,e)=>{if(e.Button==MouseButtons.Left)Show();};
+        wake=ThreadPool.RegisterWaitForSingleObject(signal,(_,_)=>ui.BeginInvoke(()=>Show()),null,Timeout.Infinite,false);
+        service.Begin();
+        if(!silent)ui.BeginInvoke(()=>Show());
+    }
+    void OnUiError(object sender,ThreadExceptionEventArgs e)
+    {
+        Indexer.Log(e.Exception);
+        if(window is {IsDisposed:false})window.FailWindow();
+    }
+    void Show(string? page=null,string id="")
+    {
+        if(quick is { IsDisposed:false })quick.Close();
+        if(window==null || window.IsDisposed)
+        {
+            window=new MainWindow(service,test,ExitThread);
+            if(test)window.Show();
+        }
+        if(page!=null)window.Navigate(page,id);
+        if(!test)WindowHost.Reveal(window);
+    }
+    protected override void ExitThreadCore()
+    {
+        wake.Unregister(null);
+        Application.ThreadException-=OnUiError;
+        icon.Visible=false;icon.Dispose();quick?.Dispose();
+        window?.Dispose();service.Dispose();ui.Dispose();
+        base.ExitThreadCore();
+    }
+}
+
+sealed partial class MainWindow:Form
+{
+    readonly WebView2 view=new(){Dock=DockStyle.Fill};
+    readonly Service api;
+    readonly Action exit;
+    readonly bool test;
+    string initial="overview",selected="";
+    new const string Site="https://tokenscope.invalid/index.html";
+    bool ready;
+    protected override bool ShowWithoutActivation=>test;
+    public MainWindow(Service service,bool smoke,Action done)
+    {
+        api=service;test=smoke;exit=done;
+        Text="TokenScope";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        AutoScaleMode=AutoScaleMode.None;
+        FormBorderStyle=FormBorderStyle.None;
+        using(var db=Db.Open(true))ApplyFrameTheme(db.Pref("theme")=="dark");
+        var bounds=(Screen.PrimaryScreen?.WorkingArea??new Rectangle(0,0,1280,800));
+        double scale=DeviceDpi/96d;
+        Size=new Size(Math.Min((int)(1410*scale),bounds.Width-32),Math.Min((int)(930*scale),bounds.Height-40));
+        MinimumSize=new Size(Math.Min((int)(880*scale),bounds.Width),Math.Min((int)(620*scale),bounds.Height));
+        StartPosition=FormStartPosition.CenterScreen;
+        if(test){Opacity=0;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-18000,-18000);ClientSize=new Size(1360,870);}
+        Controls.Add(view);
+        PrepareFrame();
+        Shown+=async(_,_)=>await LoadWeb();
+    }
+    public void Navigate(string page,string id)
+    {
+        initial=page;selected=id;
+        if(ready)view.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new{page,id}));
+    }
+    async Task LoadWeb()
+    {
+        try{
+            var opt=new CoreWebView2EnvironmentOptions("--disable-background-networking --disable-sync --disable-extensions");
+            var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(Db.Root,test?"WebView2-Smoke":"WebView2"),opt);
+            if(IsDisposed)return;
+            await view.EnsureCoreWebView2Async(env);
+            if(IsDisposed)return;
+            var web=view.CoreWebView2;
+            web.Settings.AreDevToolsEnabled=false;web.Settings.AreDefaultContextMenusEnabled=false;
+            web.Settings.IsStatusBarEnabled=false;web.Settings.IsPasswordAutosaveEnabled=false;
+            web.Settings.IsGeneralAutofillEnabled=false;web.Settings.IsWebMessageEnabled=true;
+            web.Settings.IsSwipeNavigationEnabled=false;web.Settings.IsBuiltInErrorPageEnabled=false;
+            web.Settings.AreDefaultScriptDialogsEnabled=false;web.Settings.AreBrowserAcceleratorKeysEnabled=false;
+            web.Settings.IsZoomControlEnabled=false;web.Settings.IsPinchZoomEnabled=false;
+            web.Settings.IsNonClientRegionSupportEnabled=true;
+            web.ProcessFailed+=(_,e)=>{
+                if(!IsDisposed && e.ProcessFailedKind is CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited)
+                    FailWindow();
+            };
+            if(test)await web.AddScriptToExecuteOnDocumentCreatedAsync("window.addEventListener('error',e=>window.smokeError=[e.message,e.lineno]);");
+            web.NavigationStarting+=(_,e)=>e.Cancel=e.Uri!=Site;
+            web.NewWindowRequested+=(_,e)=>e.Handled=true;
+            web.DownloadStarting+=(_,e)=>e.Cancel=true;
+            web.PermissionRequested+=(_,e)=>e.State=CoreWebView2PermissionState.Deny;
+            web.SetVirtualHostNameToFolderMapping("tokenscope.invalid",Path.Combine(AppContext.BaseDirectory,"www"),CoreWebView2HostResourceAccessKind.Deny);
+            web.WebMessageReceived+=async(_,e)=>{
+                if(e.Source!=Site)return;
+                var raw=e.WebMessageAsJson;
+                if(raw.Length>65536)return;
+                string result;
+                try{
+                    using var doc=JsonDocument.Parse(raw);
+                    var j=doc.RootElement;var method=j.S("method");
+                    if(method is "frame" or "export" or "places" or "folders" or "copy" or "try")
+                    {
+                        var args=j.Get("args");
+                        object answer=true;
+                        if(method=="frame")answer=FrameAction(args.S("action"));
+                        if(method=="places")answer=LocalExport.Places();
+                        if(method=="folders")answer=await Task.Run(()=>LocalExport.Browse(args.S("folder")));
+                        if(method=="try")
+                        {
+                            if(!Protocol.Methods.ContainsKey(args.S("name")))throw new ArgumentException();
+                            answer=await Protocol.Call(args.S("name"),args.Get("input"),false);
+                        }
+                        if(method=="copy")Clipboard.SetText(args.S("value"));
+                        if(method=="export")
+                        {
+                            var request=JsonSerializer.Serialize(new{method="get_usage",args=args.Get("filters")});
+                            var r=await Task.Run(()=>api.Handle(request,true));
+                            if(IsDisposed)return;
+                            answer=await Task.Run(()=>LocalExport.Write(args,r));
+                        }
+                        result=JsonSerializer.Serialize(new{id=j.N("id"),ok=true,data=answer});
+                    }
+                    else result=await Task.Run(()=>api.Handle(raw,true));
+                    if(method=="set" && j.Get("args").S("key")=="theme" && !IsDisposed)
+                        ApplyFrameTheme(j.Get("args").S("value")=="dark");
+                    if(!IsDisposed && web.Source==Site)web.PostWebMessageAsJson(result);
+                }
+                catch(Exception failure){
+                    Indexer.Log(failure);
+                    if(!IsDisposed && web.Source==Site){
+                        using var d=JsonDocument.Parse(raw);
+                        web.PostWebMessageAsJson(JsonSerializer.Serialize(new{id=d.RootElement.N("id"),ok=false,error="操作未完成。"}));
+                    }
+                }
+            };
+            web.NavigationCompleted+=async(_,e)=>{
+                if(IsDisposed)return;
+                if(!e.IsSuccess){FailWindow();return;}
+                ready=true;Navigate(initial,selected);
+                SendFrameState();
+                if(test)await Verify(web);
+            };
+            web.Navigate(Site);
+        }
+        catch(Exception ex)
+        {
+            if(IsDisposed)return;
+            Indexer.Log(ex);
+            if(test){Environment.ExitCode=1;exit();return;}
+            FailWindow();
+        }
+    }
+    async Task Verify(CoreWebView2 web)
+    {
+        try{
+            var path=AppContext.BaseDirectory;
+            string diagnostic=await web.ExecuteScriptAsync("({url:location.href,loaded:document.readyState,js:!!window.tsReady,body:!!document.querySelector('#shell'),err:window.smokeError})");
+            File.AppendAllText(Path.Combine(path,"smoke.log"),diagnostic+"\n");
+            foreach(var page in Protocol.Pages)
+            {
+                bool ok=false;
+                for(int i=0;i<60 && !ok;i++)
+                {
+                    await Task.Delay(200);
+                    if(await web.ExecuteScriptAsync("!!window.tsReady")!="true")continue;
+                    if(await web.ExecuteScriptAsync($"document.body.dataset.page==='{page}'")=="true")ok=true;
+                    else if(i%10==0)Navigate(page,"");
+                }
+                if(!ok)throw new InvalidOperationException("Page failed "+page+" "+await web.ExecuteScriptAsync("({page:document.body.dataset.page,error:document.body.dataset.failure,state:window.smokeError,pending:typeof calls==='object'?calls.size:-1})"));
+                await Task.Delay(350);
+                var report=await web.ExecuteScriptAsync("({w:innerWidth,h:innerHeight,overflow:document.documentElement.scrollWidth-innerWidth,cards:document.querySelectorAll('.card').length,rows:document.querySelectorAll('tbody tr').length,err:document.body.dataset.failure})");
+                File.AppendAllText(Path.Combine(path,"smoke.log"),page+" "+report+"\n");
+                if(report.Contains("\"err\":"))throw new Exception("Renderer error");
+                if(page is "overview" or "health" or "analysis"){
+                    using var png=File.Create(Path.Combine(path,page+".png"));
+                    await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,png);
+                }
+            }
+            async Task VerifyAction(string action,string condition)
+            {
+                if(await web.ExecuteScriptAsync(action)!="true")throw new Exception("Unreachable control "+action);
+                for(int i=0;i<40;i++){
+                    await Task.Delay(130);
+                    if(await web.ExecuteScriptAsync("!!("+condition+")")=="true")return;
+                }
+                throw new Exception("Failed "+condition+" "+await web.ExecuteScriptAsync("document.body.dataset.failure"));
+            }
+            string Click(string act,string id="")=>"(()=>{const b=document.querySelector('[data-act=\""+act+"\"]"+(id.Length==0?"":"[data-id=\""+id+"\"]")+"');if(!b)return false;b.click();return true})()";
+            await VerifyAction(Click("settings","channels"),"document.querySelectorAll('[data-act=source]').length>=1");
+            await VerifyAction(Click("healthTab","wsl"),"document.querySelector('[data-act=healthTab][data-id=wsl].on')");
+            await VerifyAction(Click("settings","ai"),"document.querySelector('[name=arg]')");
+            await VerifyAction(Click("protocol","cli"),"document.querySelector('.ts-out').textContent.includes('--days')");
+            await VerifyAction(Click("run"),"document.querySelector('#response')?.textContent.includes('\"requests\"')");
+            await VerifyAction(Click("settings","privacy"),"document.querySelector('[data-id=content]')");
+            await VerifyAction(Click("page","sessions"),"document.querySelector('.session-pick')");
+            await VerifyAction(Click("detailTab","requests"),"document.querySelector('[data-act=detailTab][data-id=requests].on')");
+            await VerifyAction(Click("detailTab","content"),"document.querySelector('.body-opt')");
+            await VerifyAction(Click("detailTab","related"),"document.querySelector('[data-act=detailTab][data-id=related].on')");
+            await VerifyAction("(()=>{const q=document.querySelector('[name=q]');q.value='tokenscope__no_such_session__';q.dispatchEvent(new Event('input',{bubbles:true}));return true})()","document.querySelector('.inbox .empty')");
+            await VerifyAction(Click("home"),"document.querySelector('.ts-graph')");
+            bool isolated=File.Exists(Path.Combine(path,"isolated-test.txt")) && Db.Root.StartsWith(path,StringComparison.OrdinalIgnoreCase);
+            async Task Snapshot(string label)
+            {
+                if(!isolated)return;
+                await Task.Delay(320);
+                using var png=File.Create(Path.Combine(path,label+".png"));
+                await web.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,png);
+            }
+            string Press(string selector)=>"(()=>{const b=document.querySelector('"+selector+"');if(!b)return false;b.click();return true})()";
+            if(isolated){
+                ClientSize=new Size(1250*DeviceDpi/96,855*DeviceDpi/96);
+                await VerifyAction(Click("period","week"),"document.querySelectorAll('[data-bin]').length===7");
+                await Snapshot("week");
+                await VerifyAction(Click("page","analysis"),"document.querySelectorAll('.rank-main').length===10");
+                await VerifyAction(Click("expandStat"),"document.querySelectorAll('.rank-sub').length===2");
+                await Snapshot("channels");
+                await VerifyAction(Click("home"),"document.querySelectorAll('[data-bin]').length===24");
+            }
+            await VerifyAction(Press("[data-frame=more]"),"document.querySelector('[role=menu]')");
+            await VerifyAction(Press("[data-frame=more]"),"!document.querySelector('[role=menu]')");
+            await VerifyAction(Press("[data-select=channel]"),"document.querySelector('[role=listbox]')");
+            await Snapshot("picker");
+            await VerifyAction(Press("[role=option]"),"!document.querySelector('[role=listbox]')");
+            await VerifyAction(Click("period","calendar"),"document.querySelectorAll('.calendar-month').length===2");
+            await Snapshot("calendar");
+            await VerifyAction(Press("[data-day]:not(:disabled)"),"document.querySelectorAll('[data-day][aria-pressed=true]').length===1");
+            await VerifyAction(Press("[data-dismiss]"),"!document.querySelector('.ts-modal')");
+            await VerifyAction(Click("export"),"document.querySelector('#saveForm')");
+            await Snapshot("export");
+            if(isolated){
+                string folder=JsonSerializer.Serialize(path);
+                var f=Guid.NewGuid().ToString("N");
+                await VerifyAction("(()=>{document.querySelector('#fileFolder').value="+folder+";document.querySelector('#browseFolders').click();return true})()","document.querySelector('#folderTree button[data-folder]')");
+                await VerifyAction(Press("#browseFolders"),"document.querySelector('#folderTree').hidden");
+                await VerifyAction("(()=>{document.querySelector('#fileFolder').value="+folder+";document.querySelector('#fileBase').value='"+f+"';document.querySelector('#saveForm').requestSubmit();return true})()","!document.querySelector('#saveForm')");
+                using var export=JsonDocument.Parse(File.ReadAllText(Path.Combine(path,f+".json")));
+                if(!export.RootElement.Flag("ok") || export.RootElement.Get("data").Get("channelModels").GetArrayLength()==0)
+                    throw new Exception("Missing channel/model export");
+                await VerifyAction(Click("export"),"document.querySelector('#saveForm')");
+                await VerifyAction("(()=>{document.querySelector('#fileFolder').value="+folder+";document.querySelector('#fileBase').value='"+f+"';document.querySelector('#saveForm').requestSubmit();return true})()","document.querySelector('#saveInfo.warn')");
+                await VerifyAction(Press("[data-dismiss]"),"!document.querySelector('.ts-modal')");
+                await VerifyAction(Click("theme"),"document.documentElement.dataset.theme==='dark'");
+                await Snapshot("dark");
+                await VerifyAction(Click("theme"),"document.documentElement.dataset.theme==='light'");
+                using var quick=new QuickPanel(api,_=>{},()=>{}){Opacity=0,Location=new Point(-17000,-17000)};
+                quick.Show();
+                await quick.ReadUsage();
+                await Task.Delay(160);
+                if(quick.Controls.Count!=5 || quick.Controls.OfType<InkButton>().Any(b=>!b.Visible || !b.IsHandleCreated || !quick.ClientRectangle.Contains(b.Bounds)))throw new Exception("Tray controls missing");
+                using var bitmap=new Bitmap(quick.Width,quick.Height);
+                quick.DrawToBitmap(bitmap,quick.ClientRectangle);
+                bitmap.Save(Path.Combine(path,"quick.png"),System.Drawing.Imaging.ImageFormat.Png);
+                quick.Close();
+                ClientSize=new Size(920*DeviceDpi/96,670*DeviceDpi/96);
+                await Snapshot("small");
+                if(await web.ExecuteScriptAsync("document.querySelector('#shell').scrollWidth<=innerWidth")!="true")throw new Exception("narrow layout");
+            }
+            else await VerifyAction(Press("[data-dismiss]"),"!document.querySelector('.ts-modal')");
+            await VerifyAction(Click("page","health"),"document.querySelector('[data-act=rebuild]')");
+            await VerifyAction(Click("rebuild"),"document.querySelector('.ts-modal')");
+            await VerifyAction(Press("[data-dismiss]"),"!document.querySelector('.ts-modal')");
+            await VerifyAction(Click("home"),"document.querySelector('.ts-graph')");
+            if(await web.ExecuteScriptAsync("!!document.querySelector('select,details,input[type=date],input[type=search],[title]')")=="true")throw new Exception("Default widget still present");
+            await VerifyAction(Click("period","week"),"document.querySelectorAll('[data-bin]').length===7");
+            await VerifyAction(Click("metric","requests"),"document.querySelector('.kpi[data-id=requests][aria-pressed=true]')");
+            if(isolated){
+                await VerifyAction(Click("mixGroup","channels"),"document.querySelector('.ts-mix').textContent.includes('Codex')");
+                await VerifyAction(Click("rankGroup","models"),"document.querySelector('.rank-name').textContent.includes('model-shared')");
+                await VerifyAction(Click("expandStat"),"document.querySelectorAll('.rank-sub').length===10");
+                await VerifyAction(Press(".rank-sub .rank-open"),"document.querySelector('#scope') && document.querySelectorAll('.session-pick').length===1 && document.querySelectorAll('.ts-sess tbody tr').length===6");
+                if(await web.ExecuteScriptAsync("document.querySelector('.ts-sess tbody tr').getBoundingClientRect().width>0 && document.querySelector('.ts-sess tbody tr').getBoundingClientRect().top<innerHeight")!="true")
+                    throw new Exception("Narrow session details hidden");
+                await Snapshot("scoped");
+                await VerifyAction(Click("returnUsage"),"document.querySelectorAll('.rank-sub').length===10");
+                await VerifyAction(Click("rankGroup","channels"),"document.querySelector('.rank-name').textContent.includes('Codex')");
+                await VerifyAction(Click("expandStat"),"document.querySelectorAll('.rank-sub').length===2");
+                await VerifyAction(Click("group","channels"),"document.querySelectorAll('.rank-main').length===10");
+                await VerifyAction(Click("sortStat","tokens"),"document.querySelector('.rank-table th[aria-sort=descending] [data-id=tokens]')");
+                if(await web.ExecuteScriptAsync("document.querySelector('.rank-sub .rank-open').getBoundingClientRect().right<=document.querySelector('.rank-table').getBoundingClientRect().right")!="true")
+                    throw new Exception("Narrow drill action clipped");
+                await Snapshot("expanded");
+                await VerifyAction(Click("group","projects"),"document.querySelector('.rank-name').textContent.includes('Project')");
+                await VerifyAction(Click("period","all"),"document.querySelector('[data-act=period][data-id=all].on')");
+                await VerifyAction(Press("[data-select=model]"),"document.querySelectorAll('[role=option]').length===6");
+                await VerifyAction(Press("[role=option]:last-child"),"document.querySelector('[data-act=clearFilters]') && document.querySelectorAll('.rank-main').length===10");
+                await VerifyAction(Press("[data-select=channel]"),"document.querySelectorAll('[role=option]').length===11");
+                await VerifyAction(Press("[role=option]:nth-child(2)"),"document.querySelectorAll('.rank-main').length===1 && document.querySelector('.rank-name').textContent.includes('model-shared') && document.querySelector('.rank-main td:nth-child(3)').textContent==='6'");
+                await VerifyAction(Click("drill"),"document.querySelector('.ts-sess') && document.querySelectorAll('.ts-sess tbody tr').length===6");
+                await VerifyAction(Click("returnUsage"),"document.querySelectorAll('.rank-main').length===1 && document.querySelector('[data-id=models].on')");
+                await VerifyAction(Click("clearFilters"),"!document.querySelector('[data-act=clearFilters]')");
+            }
+            await VerifyAction(Click("drill"),"document.querySelector('.session-pick') && document.querySelector('#scope')");
+            await VerifyAction(Click("jump"),"!document.querySelector('#scope') && document.querySelector('[data-id=content]')");
+            if(await web.ExecuteScriptAsync("!!document.body.dataset.failure")=="true")throw new Exception("View errors");
+            File.AppendAllText(Path.Combine(path,"smoke.log"),"Navigation, frame, controls, calendar, export and usage checks OK\nOK\n");
+        }
+        catch(Exception e){Environment.ExitCode=1;File.AppendAllText(Path.Combine(AppContext.BaseDirectory,"smoke.log"),e.Message+"\n");}
+        finally{exit();}
+    }
+}

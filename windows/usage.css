@@ -1,0 +1,87 @@
+.stats-bar .top-actions {min-width:0}
+.stats-bar h1,.stats-bar .btn,.stats-bar .seg button {white-space:nowrap}
+.stats-bar .ts-picker {max-width:clamp(128px,15vw,238px)}
+.stats-bar .ts-picker[name=model] {max-width:clamp(108px,14vw,213px)}
+.stats-view {grid-template-columns:minmax(0,1fr)}
+.dashboard .mix {min-width:0}
+.dashboard .mix .seg button {padding-inline:8px}
+.dashboard .mix .section-head {gap:6px;flex-wrap:wrap}
+.ts-mix {grid-template-columns:minmax(0,1fr)}
+.ts-mix button {width:100%;padding:4px 1px;gap:7px}
+.ts-mix small {font-size:11.5px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ts-mix b {min-width:48px;text-align:right;margin:0}
+.ts-mix .dot {flex:none}
+.ts-hole strong {max-width:100%;font-size:18px}
+.dashboard .rankings .section-head>.row {gap:16px}
+.rank-table {font-variant-numeric:tabular-nums;scrollbar-width:thin;border-radius:5px}
+.rank-table td,.rank-table th {padding:9px clamp(7px,.83vw,15px);font-size:12.5px}
+.rank-table th button {display:inline-flex;align-items:center;gap:2px;padding:6px 0;color:var(--muted);font-size:12px}
+.rank-table th button span {opacity:0;font-size:11px;transition:opacity .18s}
+.rank-table th button:is(:hover,.active) span {opacity:1}
+.rank-table th button:is(:hover,.active) {color:var(--ink)}
+.rank-table th:first-child span {font-weight:400;margin-left:5px;color:var(--muted)}
+.rank-table td:first-child {width:100%;min-width:168px}
+.rank-table .rank-name,.rank-open {text-align:left;display:flex;align-items:center;gap:7px;min-width:0;padding:5px 0;color:var(--text);font-weight:500}
+.rank-table .rank-name .shorten {max-width:clamp(155px,18vw,400px)}
+.dashboard .rank-table .rank-name .shorten {max-width:clamp(165px,26vw,500px)}
+.rank-open {font-size:12px;gap:3px;color:var(--muted);margin-left:auto}
+.rank-table .rank-name .ic {color:var(--muted);transition:transform .24s var(--ease-out);flex:none}
+.rank-table .rank-name[aria-expanded=true] .ic {transform:rotate(90deg)}
+.rank-table .rank-name[aria-expanded=true],.rank-table .rank-name:hover,.rank-open:hover {color:var(--ink)}
+.rank-table .rank-main:has([aria-expanded=true]) td {background:var(--surface2);font-weight:550}
+.rank-table .rank-sub td {background:color-mix(in srgb,var(--surface2) 62%,var(--surface));font-size:12px}
+.rank-table .rank-sub .rank-name {padding-left:22px;font-weight:400}
+.rank-table .rank-sub .rank-name::before {content:'';width:9px;height:8px;border-left:1px solid var(--axis);border-bottom:1px solid var(--axis);border-bottom-left-radius:3px;margin-top:-4px;flex:none}
+.rank-table tr:hover td {background:var(--hover)}
+.weight {display:block;width:100%;height:3px;margin-top:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.weight i {display:block;height:100%;border-radius:inherit;background:var(--ink);transition:width .32s var(--ease-out)}
+.rank-sub .weight i {background:var(--muted)}
+#scope {display:flex;align-items:center;gap:12px;margin-bottom:14px;color:var(--muted);font-size:12px}
+#scope .btn {flex:none}
+.content:has(#scope) .library-grid {height:calc(100dvh - var(--frame) - 207px)}
+.library .library-grid {display:grid}
+.library .library-grid .inbox-wrap {border-right:1px solid var(--line);padding-right:11px}
+.library .library-grid .inbox,.library .library-grid .session-pane {display:block;overflow:auto}
+.rank-table td:last-child,.rank-table th:last-child {position:sticky;right:0;background:var(--surface)}
+.rank-table th:last-child {background:var(--surface2)}
+.rank-table .rank-sub td:last-child {background:var(--surface2)}
+.rank-table .rank-name:focus-visible,.rank-open:focus-visible {outline-offset:3px}
+@media(max-height:755px){
+ .content:has(#scope) .library-grid {height:calc(100dvh - var(--frame) - 184px)}
+}
+.ts-sess {grid-template-columns:minmax(0,1fr)}
+.ts-sess .ts-tabs {justify-content:space-between}
+@media(max-width:1220px){
+ .stats-bar .top-actions {gap:7px}
+ .stats-bar .seg button {padding-inline:8px}
+ .stats-bar .ts-picker {padding-inline:8px;gap:6px}
+ .dashboard .mix .seg button {padding-inline:6px}
+ .rank-table th,.rank-table td {padding-inline:8px}
+}
+@media(max-width:1090px){
+ .stats-view .rank-table :is(td,th) {padding-inline:5px;font-size:12px}
+ .stats-view .rank-table .rank-name .shorten {max-width:155px}
+ .stats-view .rank-table .rank-name {font-size:12px}
+ .stats-view .rank-table .rank-sub .rank-name {padding-left:8px}
+ .stats-view .rank-table th button:not(.active) span {width:0}
+ .stats-view .rank-table td:last-child {padding-inline:9px}
+ .stats-bar .top-actions {display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,1fr) auto auto}
+ .stats-bar .seg button {padding-inline:6px}
+ .stats-bar .ts-picker[name=channel] .ic:first-child {display:none}
+ .stats-bar .btn {padding-inline:10px}
+ .dashboard .mix .seg button {padding-inline:4px}
+ .dashboard .mix h2 {font-size:14px}
+}
+@media(max-width:1000px){
+ .ts-sess .ts-table :is(th,td) {padding:9px 5px;font-size:11.5px}
+ .ts-sess .ts-table td .clip {max-width:93px}
+ .ts-sess .summary {grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+ .ts-sess .summary > div {min-width:0}
+ .ts-sess .summary strong {font-size:14px}
+}
+@media(max-width:880px){
+ .stats-bar {flex-wrap:wrap;padding-block:13px;gap:12px}
+ .stats-bar .top-actions {width:100%}
+ .stats-bar .ts-picker {max-width:none!important}
+}
+@media(prefers-reduced-motion:reduce){.rank-table * {transition:none!important}}

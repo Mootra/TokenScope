@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>TokenScope</title>
+<meta name="generator" content="TokenScope · Elastic UI 124.1.0 / Borealis 8.5.0 (static render)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='9' fill='%23171717'/%3E%3Cpath d='M9 24V16M18 27V9M27 21V13' stroke='white' stroke-width='5' stroke-linecap='round' transform='skewX(-12) translate(4)'/%3E%3C/svg%3E">
+<style id="elastic-ui">@@elastic/render.css@@</style>
+<style>@@base.css@@</style>
+<style id="tokenscope-monochrome">@@monochrome.css@@</style>
+<style id="workspace-ui">@@workspace.css@@</style>
+<style>
+@@styles@@
+</style>
+</head>
+<body>
+<header id="chromeBar"></header>
+<div id="shell"></div>
+<div id="menuRoot"></div>
+<div id="dialogRoot"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+'use strict';
+/* Icons and labels */
+const $ = (q,el=document) => el.querySelector(q);
+const $$ = (q,el=document) => [...el.querySelectorAll(q)];
+const esc = val => String(val).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+@@elastic/fragments.js@@@@components.js@@
+;(()=>{
+@@motion.js@@@@scripts@@
+})();
+</script>
+</body>
+</html>
+<!--
+@@elastic/NOTICE.txt@@-->
