@@ -54,15 +54,36 @@ sealed class Queries(SqliteConnection db,JsonElement a)
             +Filter+" AND (@p4='' OR e.model=@p4 COLLATE NOCASE) AND (@p5=1 OR e.kind!='context-estimate') "
             +(hours?"":"AND NOT EXISTS(SELECT 1 FROM events b WHERE b.rid=e.rid AND b.fid<e.fid)");
     }
+    // A rolling hour rarely starts on the clock hour. Read the exact requests
+    // once and share their per-file sums across all six breakdowns. temp is
+    // private to this connection and lives only for this read transaction.
+    void RollingHours(SqliteTransaction snapshot,long first,long end)
+    {
+        using var cmd=db.Cmd("""
+            CREATE TEMP TABLE rolling AS
+            SELECT min(ts) ts,model,kind,sum(i) i,sum(o) o,sum(r) r,sum(w) w,
+                   sum(n) n,sum(price) price,sum(priced) priced,sid,project,source,app,profile,env
+            FROM (
+            """+UsageSql(first,end)+"""
+            ) GROUP BY fid,model,kind,(ts-@p0)/3600000
+            """,Params(first,end));
+        cmd.Transaction=snapshot;
+        cmd.ExecuteNonQuery();
+    }
     public object Usage(bool ui)
     {
         var (start,end)=Span();
+        long hours=ui && a.Flag("hourBuckets") && end-start==86400000 ? 24 : a.N("hours");
+        bool rolling=hours>0 && start%3600000!=0;
         var args=Params(start,end);
-        var core=" FROM ("+UsageSql(start,end)+") ";
+        var priorStart=start-(end-start);
         // A background import can finish between queries. Hold one read snapshot for the charts and tables.
+        if(rolling)db.Run("PRAGMA temp_store=MEMORY");
         using var snapshot=db.BeginTransaction(deferred:true);
+        if(rolling)RollingHours(snapshot,ui?priorStart:start,end);
+        var core=rolling?" FROM temp.rolling WHERE ts>=@p0 AND ts<@p1 ":" FROM ("+UsageSql(start,end)+") ";
         var total=snapshot.Rows("SELECT "+Sum+core,args)[0];
-        var prior=Params(start-(end-start),start);
+        var prior=Params(priorStart,start);
         var previous=ui?snapshot.Rows("SELECT "+Sum+core,prior)[0]:null;
         var groups="count(distinct sid) AS sessions,"+Sum;
         var models=snapshot.Rows("SELECT model AS name,"+groups+core+"GROUP BY model COLLATE NOCASE ORDER BY tokens DESC,model",args);
@@ -72,12 +93,12 @@ sealed class Queries(SqliteConnection db,JsonElement a)
         string step=end-start<=86400000?"%H":end-start>86400000L*100?"%Y-%m":"%Y-%m-%d";
         // Elapsed hours are anchored to the query start, including the minutes
         // and seconds. A local clock hour may occur twice on DST transitions.
-        long hours=ui && a.Flag("hourBuckets") && end-start==86400000 ? 24 : a.N("hours");
         var bucket=hours>0?"CAST((ts-@p0)/3600000 AS INTEGER)":"strftime('"+step+"',ts/1000,'unixepoch','localtime')";
         var trend="SELECT "+bucket+" AS bucket,"+Sum+core+"GROUP BY bucket ORDER BY bucket";
         var series=snapshot.Rows(trend,args);
         var comparison=ui?snapshot.Rows(trend,prior):null;
-        snapshot.Commit();
+        // Roll back the temporary table before returning a pooled connection.
+        if(rolling)snapshot.Rollback();else snapshot.Commit();
         return new{start,end,hours,total,previous,models,channels,projects,channelModels,series,comparison,
             basis="USD estimates from local rates. Unpriced requests omitted from USD. Context estimates excluded by default."};
     }

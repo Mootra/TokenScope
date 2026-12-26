@@ -281,7 +281,8 @@ sealed partial class MainWindow:Form
                 using var export=JsonDocument.Parse(File.ReadAllText(Path.Combine(path,f+".json")));
                 var exportData=export.RootElement.Get("data");
                 if(!export.RootElement.Flag("ok") || exportData.Get("channelModels").GetArrayLength()==0 ||
-                    exportData.N("hours")!=24 || exportData.N("end")-exportData.N("start")!=86400000 || exportData.Get("total").N("requests")!=40)
+                    exportData.N("hours")!=24 || exportData.N("end")-exportData.N("start")!=86400000 || exportData.Get("total").N("requests")!=40 ||
+                    exportData.Get("previous").N("requests")!=20 || exportData.Get("comparison").EnumerateArray().Sum(row=>row.N("requests"))!=20)
                     throw new Exception("Missing channel/model export");
                 await VerifyAction(Click("export"),"document.querySelector('#saveForm')");
                 await VerifyAction("(()=>{document.querySelector('#fileFolder').value="+folder+";document.querySelector('#fileBase').value='"+f+"';document.querySelector('#saveForm').requestSubmit();return true})()","document.querySelector('#saveInfo.warn')");
