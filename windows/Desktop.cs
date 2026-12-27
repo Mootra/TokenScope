@@ -81,9 +81,8 @@ sealed partial class MainWindow:Form
         var bounds=(Screen.PrimaryScreen?.WorkingArea??new Rectangle(0,0,1280,800));
         double scale=DeviceDpi/96d;
         Size=new Size(Math.Min((int)(1410*scale),bounds.Width-32),Math.Min((int)(930*scale),bounds.Height-40));
-        MinimumSize=new Size(Math.Min((int)(880*scale),bounds.Width),Math.Min((int)(620*scale),bounds.Height));
         StartPosition=FormStartPosition.CenterScreen;
-        if(test){Opacity=0;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(-18000,-18000);ClientSize=new Size(1360,870);}
+        if(test){Opacity=0;ShowInTaskbar=false;StartPosition=FormStartPosition.Manual;Location=new Point(bounds.Left+8,bounds.Top+8);Size=new Size(1360,870);}
         Controls.Add(view);
         PrepareFrame();
         Shown+=async(_,_)=>await LoadWeb();
@@ -237,13 +236,79 @@ sealed partial class MainWindow:Form
             }
             string Press(string selector)=>"(()=>{const b=document.querySelector('"+selector+"');if(!b)return false;b.click();return true})()";
             if(isolated){
-                ClientSize=new Size(1250*DeviceDpi/96,855*DeviceDpi/96);
+                Size=new Size(1250*frameDpi/96+2*Rim,855*frameDpi/96+2*Rim);
                 await VerifyAction(Click("period","24h"),"document.querySelector('#rollingRange') && document.querySelectorAll('[data-bin]').length===24 && document.querySelector('.kpi[data-id=requests]').textContent.includes('40')");
                 await Snapshot("rolling");
                 await VerifyAction(Click("language","en"),"document.documentElement.lang==='en' && document.querySelector('h1').textContent==='Overview' && document.querySelector('#rollingRange')");
                 using(var settings=Db.Open(true))if(settings.Pref("language")!="en")throw new Exception("Language was not saved");
                 await Snapshot("rolling-en");
+                // Exercise the live WebView on both sides of the old rail breakpoint.
+                async Task<double> CheckLayout(int width,int height)
+                {
+                    Size=new Size((int)Math.Round(width*frameDpi/96d)+2*Rim,(int)Math.Round(height*frameDpi/96d)+2*Rim);
+                    await Task.Delay(200);
+                    var result=await web.ExecuteScriptAsync("""
+                        (()=>{
+                          const el=q=>document.querySelector(q),box=q=>el(q).getBoundingClientRect();
+                          const axis=el('.ts-axis'), m=axis.getScreenCTM();
+                          return {width:innerWidth,height:innerHeight,dpr:devicePixelRatio,
+                            plot:box('.ts-graph').width,ratio:m.a/m.d,
+                            overflow:Math.max(...['#shell','.top-actions','.kpis','.graphs','.ts-graph','.ts-mix']
+                              .map(q=>el(q).scrollWidth-el(q).clientWidth)),
+                            overlapping:box('.top-actions').bottom>box('#rollingRange').top+1,
+                            offscreen:box('#frameButtons').right>innerWidth+1||box('aside').bottom>innerHeight+1};
+                        })()
+                        """);
+                    File.AppendAllText(Path.Combine(path,"smoke.log"),$"resize {width}x{height} frame {frameDpi} device {DeviceDpi} hwnd {GetDpiForWindow(Handle)} viewDpi {GetDpiForWindow(view.Handle)} web {view.ClientSize.Width}x{view.ClientSize.Height} {result}\n");
+                    using var report=JsonDocument.Parse(result);
+                    var r=report.RootElement;
+                    if(Math.Abs(r.Get("dpr").GetDouble()*96-frameDpi)>1 ||
+                       Math.Abs(r.Get("width").GetDouble()*r.Get("dpr").GetDouble()-view.ClientSize.Width)>2 ||
+                       Math.Abs(r.Get("height").GetDouble()*r.Get("dpr").GetDouble()-view.ClientSize.Height)>2 ||
+                       Math.Abs(r.Get("ratio").GetDouble()-1)>.02 || r.N("overflow")>1 ||
+                       r.Flag("overlapping") || r.Flag("offscreen"))
+                        throw new Exception("Responsive layout "+result);
+                    return r.Get("plot").GetDouble();
+                }
+                var narrow=await CheckLayout(960,658);
+                var wider=await CheckLayout(961,658);
+                if(wider<narrow-2)throw new Exception("Plot shrank while widening the window");
+                await CheckLayout(888,620);
+                await Snapshot("narrow");
+                foreach(var display in Screen.AllScreens){
+                    // Keep the non-activating, fully transparent test form on a real
+                    // monitor. Off-screen HWNDs and WebView2 can pick different DPIs.
+                    Location=WindowHost.Center(display.WorkingArea,Size).Location;
+                    await Task.Delay(350);
+                    await CheckLayout(1004,640);
+                }
+                Location=Screen.PrimaryScreen?.WorkingArea.Location??Point.Empty;
+                await Task.Delay(300);
+                await CheckLayout(1430,785);
+                await CheckLayout(1250,855);
+                await VerifyAction("(()=>{const g=document.querySelector('.ts-graph');g.focus();g.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));return true})()",
+                    "document.querySelector('.ts-graph').getAttribute('aria-valuenow')==='0' && !document.querySelector('.ts-tooltip').hidden");
+                await web.ExecuteScriptAsync("document.querySelector('.ts-graph').blur()");
+                await VerifyAction(Click("chartMode","bars"),"document.querySelectorAll('#chart .column').length===4");
+                await VerifyAction(Click("component","cacheRead"),"document.querySelector('.trend h2').textContent.includes('Cache read')");
+                await Snapshot("bars");
+                await VerifyAction(Click("component","cacheRead"),"document.querySelector('.trend h2').textContent.includes('Total tokens')");
+                await VerifyAction(Click("chartMode","line"),"document.querySelector('#chart .current-line')");
+                await VerifyAction(Press(".peak"),"document.querySelectorAll('.ts-sess tbody tr').length===1 && document.querySelector('#scope')");
+                await VerifyAction(Click("returnUsage"),"document.querySelector('#rollingRange')");
                 await VerifyAction(Click("page","experiments"),"document.querySelector('h1').textContent==='Compare' && document.querySelector('#rollingRange')");
+                await VerifyAction(Click("labGroup","channels"),"document.querySelectorAll('.compare-row .score').length===14");
+                Size=new Size(882*frameDpi/96,635*frameDpi/96);
+                await Snapshot("compare-en");
+                if(await web.ExecuteScriptAsync("Math.abs(document.querySelectorAll('.score span')[0].clientWidth-document.querySelectorAll('.score span')[1].clientWidth)<2")!="true")
+                    throw new Exception("Mismatched comparison scales");
+                await VerifyAction(Click("page","analysis"),"document.querySelector('.column-mode')?.offsetWidth>0");
+                await VerifyAction(Click("columns","tokens"),"document.querySelector('th[data-col=cacheRead]').offsetWidth>0 && !document.querySelector('th[data-col=usd]').offsetWidth");
+                await Snapshot("columns-en");
+                await VerifyAction(Click("columns","summary"),"document.querySelector('th[data-col=usd]').offsetWidth>0 && !document.querySelector('th[data-col=cacheRead]').offsetWidth");
+                if(await web.ExecuteScriptAsync("document.querySelector('.rank-table').scrollWidth<=document.querySelector('.rank-table').clientWidth+1")!="true")
+                    throw new Exception("Clipped compact usage columns");
+                Size=new Size(1440*frameDpi/96,865*frameDpi/96);
                 await VerifyAction(Click("page","overview"),"document.querySelectorAll('[data-bin]').length===24");
                 await VerifyAction(Click("period","week"),"document.querySelectorAll('[data-bin]').length===7");
                 await Snapshot("week-en");
@@ -299,7 +364,7 @@ sealed partial class MainWindow:Form
                 quick.DrawToBitmap(bitmap,quick.ClientRectangle);
                 bitmap.Save(Path.Combine(path,"quick.png"),System.Drawing.Imaging.ImageFormat.Png);
                 quick.Close();
-                ClientSize=new Size(920*DeviceDpi/96,670*DeviceDpi/96);
+                Size=new Size(920*frameDpi/96+2*Rim,670*frameDpi/96+2*Rim);
                 await Snapshot("small");
                 if(await web.ExecuteScriptAsync("document.querySelector('.stats-bar .top-actions').getBoundingClientRect().bottom<=document.querySelector('#rollingRange').getBoundingClientRect().top")!="true")
                     throw new Exception("Date range overlaps controls");

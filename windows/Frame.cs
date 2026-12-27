@@ -6,7 +6,15 @@ namespace TokenScope;
 sealed partial class MainWindow
 {
     bool frameReady,failed,dark;
-    int Rim=>WindowState==FormWindowState.Maximized ? 0 : Math.Max(4,DeviceDpi/22);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(nint hwnd);
+    int frameDpi=96;
+    int Rim=>WindowState==FormWindowState.Maximized ? 0 : Math.Max(4,frameDpi/22);
+    void FitFrame(int dpi,Rectangle work)
+    {
+        frameDpi=dpi;
+        MinimumSize=new Size(Math.Min(880*dpi/96,work.Width),Math.Min(620*dpi/96,work.Height));
+        Padding=new Padding(Rim);
+    }
 
     // Keep the window manager's resize, restore and keyboard behavior. Draw
     // the entire non-client area ourselves, including the four resize edges.
@@ -20,20 +28,25 @@ sealed partial class MainWindow
     }
     void PrepareFrame()
     {
-        frameReady=true;Padding=new Padding(Rim);
+        frameReady=true;
+        FitFrame(DeviceDpi,Screen.FromControl(this).WorkingArea);
         view.DefaultBackgroundColor=BackColor;
+        var state=WindowState;
         Resize+=(_,_)=>{
             if(IsDisposed || WindowState==FormWindowState.Minimized)return;
             if(Padding.Left!=Rim)Padding=new Padding(Rim);
-            SendFrameState();
+            if(state!=WindowState){state=WindowState;SendFrameState();}
         };
-        DpiChanged+=(_,_)=>Padding=new Padding(Rim);
+        DpiChanged+=(_,e)=>FitFrame(e.DeviceDpiNew,Screen.FromRectangle(e.SuggestedRectangle).WorkingArea);
         Activated+=(_,_)=>SendFrameState();
         Deactivate+=(_,_)=>SendFrameState();
     }
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        // The HWND can be created on a different monitor from the one used
+        // by the form constructor, before a DPI change event ever fires.
+        if(frameReady)FitFrame((int)GetDpiForWindow(Handle),Screen.FromHandle(Handle).WorkingArea);
         ApplyFrameTheme(dark);
         if(OperatingSystem.IsWindowsVersionAtLeast(10,0,22000))
         {

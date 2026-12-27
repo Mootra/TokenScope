@@ -1,13 +1,12 @@
-let NAV,METRICS,SHORT,sections,toolLabels;
+let NAV,METRICS,sections,toolLabels;
 function refreshLabels(){
  NAV={overview:T('用量概览'),live:T('实时监控'),sessions:T('会话库'),analysis:T('用量分析'),experiments:T('对比实验'),health:T('数据健康'),settings:T('设置')};
  METRICS={tokens:T('Token 总量'),requests:T('请求数'),hit:T('缓存命中率'),usd:T('预估费用')};
- SHORT={tokens:T('Token'),requests:T('请求'),hit:T('缓存'),usd:T('费用')};
  sections={general:[T('常规'),'settings'],channels:[T('渠道管理'),'layers'],capture:[T('自动采集'),'live'],ai:[T('本地 AI'),'console'],privacy:[T('数据与隐私'),'shield']};
  toolLabels={get_usage:T('用量汇总'),search_sessions:T('会话检索'),get_session:T('会话详情'),analyze_cache:T('缓存分析'),compare_models:T('模型对比'),list_sources:T('列出渠道'),diagnose:T('诊断数据'),sync_now:T('立即同步'),open_view:T('打开应用页面')};
 }
 refreshLabels();
-const S={page:'overview',period:'today',channel:'',metric:'tokens',project:'',model:'',q:'',lib:'all',tab:'overview',sid:'',offset:0,detailOffset:0,group:'channels',mixGroup:'models',sortBy:'tokens',descending:true,expanded:'',settings:'general',tool:'get_usage',arg:'{\n  "hours": 24\n}',output:'',labA:'',labB:'',labGroup:'models',protocol:'mcp',health:'all',compare:true,live:true,estimated:false};
+const S={page:'overview',period:'today',channel:'',metric:'tokens',chartMode:'line',columns:'summary',component:'',project:'',model:'',q:'',lib:'all',tab:'overview',sid:'',offset:0,detailOffset:0,group:'channels',mixGroup:'models',sortBy:'tokens',descending:true,expanded:'',settings:'general',tool:'get_usage',arg:'{\n  "hours": 24\n}',output:'',labA:'',labB:'',labGroup:'models',protocol:'mcp',health:'all',compare:true,live:true,estimated:false};
 let boot=null,progress={},seq=0,epoch=0,payload=null,scope=[],session=null,toastTimer,chartData=[],lastRun=0;
 const calls=new Map();
 function call(method,args={}){
@@ -90,52 +89,19 @@ function top(){
  (over()&&S.period==='calendar'?button('dateRange',S.from+'  —  '+S.to,'calendar','small'):'')+
  (S.project&&['overview','analysis','sessions','experiments','live'].includes(S.page)&&!scoped?button('project',esc(S.project),'close','small'):'')+
  (over()&&(S.channel||S.model||S.project)?link('clearFilters',T('清除筛选'),'close'):'');
- return `<div class="pair topbar ${over()?'stats-bar':''}"><div class="row heading"><h1>${NAV[S.page]}</h1></div><div class="row top-actions">${tools}</div></div>${scoped?scopeBar():filters?`<div class="ts-forms" style="margin-bottom:14px">${filters}</div>`:''}`;
+ return `<div class="pair topbar ${over()?'stats-bar':''}"><div class="row heading"><h1>${NAV[S.page]}</h1></div><div class="row top-actions">${tools}</div></div>${scoped?scopeBar():filters?`<div class="ts-forms">${filters}</div>`:''}`;
 }
 function kpis(d){
+ const points=timeline(d);
  return `<div class="kpis">${Object.entries(METRICS).map(([k,label])=>{
  const x=d.total[k],p=d.previous?.[k],delta=x==null||p==null||!p?null:(k==='hit'?x-p:(x-p)/p*100);
  const note=k==='usd'&&d.total.unpriced?fmt(d.total.unpriced)+T(' 次请求缺少单价',d.total.unpriced):delta==null?T('暂无同期数据'):(delta>0?'↑ ':delta<0?'↓ ':'')+fmt(Math.abs(delta))+(k==='hit'?' pp':'%')+T('   较上期');
- return `<button class="kpi" ${actions('metric',k)} aria-pressed="${k===S.metric}" title="${k==='usd'?T('有单价的请求合计，非实际扣款'):fmt(x)}">
- ${fillUI(eui.stat,{DESCRIPTION:label,VALUE:value(k,x)})}<span class="row foot">${note}</span></button>`;
+ return `<button class="kpi" ${actions('metric',k)} aria-pressed="${k===S.metric}" title="${k==='usd'?T('有单价的请求合计，非实际扣款'):x==null?'—':k==='hit'?pct(x):fmt(x)}">
+ ${fillUI(eui.stat,{DESCRIPTION:label,VALUE:value(k,x)})}${spark(points,k)}<span class="row foot">${note}</span></button>`;
  }).join('')}</div>`;
 }
 function summary(items){
  return `<div class="summary">${items.map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join('')}</div>`;
-}
-function series(d,prev){
- let a=prev?d.comparison:d.series;
- const span=d.end-d.start, t0=d.start-(prev?span:0);
- const byHour=span<=864e5,byMonth=span>864e7;
- const b=new Map(a.map(x=>[x.bucket,x]));
- if(d.hours)return Array.from({length:d.hours},(_,i)=>{
-   const ts=t0+i*3600000;
-   return {key:i,label:when(ts).slice(-5),range:when(ts)+' – '+when(ts+3600000),y:b.get(i)?.[S.metric]??0,future:false};
- });
- const results=[];
- let t=new Date(t0);
- while(+t<t0+span && results.length<400){
-  const key=byHour?pad(t.getHours()):dateText(t).slice(0,byMonth?7:10);
-  results.push({key,label:byHour?key+':00':byMonth?key:key.slice(5).replace('-','/'),y:b.get(key)?.[S.metric]??0,future:+t>Date.now()});
-  if(byHour)t.setHours(t.getHours()+1);else if(byMonth){t.setDate(1);t.setMonth(t.getMonth()+1)}else t.setDate(t.getDate()+1);
- }
- return results;
-}
-function chart(d){
- const now=series(d,false),prev=series(d,true);
- chartData=now.map((el,i)=>({...el,previous:prev[i]?.y}));
- const max=S.metric==='hit'?100:Math.max(1,...now.map(x=>x.y),...(S.compare?prev:[]).map(x=>x.y))*1.12;
- const x=i=>54+i*623/Math.max(1,now.length-1),y=v=>194-172*v/max;
- const line=arr=>arr.filter(d=>!d.future).map((p,i)=>(i?'L':'M')+x(i)+','+y(p.y)).join(' ');
- const n=now.filter(x=>!x.future).length;
- const ticks=[0,1,2,3,4].map(i=>`<line class="ts-grid" x1="54" x2="677" y1="${y(i*max/4)}" y2="${y(i*max/4)}"/><text class="ts-axis" x="47" y="${y(i*max/4)+4}" text-anchor="end">${S.metric==='hit'?i*25+'%':(S.metric==='usd'?'$':'')+compact(Math.round(i*max/4))}</text>`).join('');
- return `<section class="card trend" style="--series:var(--ink)"><div class="pair section-head"><h2>${T('用量趋势')}</h2>${segment('metric',Object.entries(SHORT),S.metric)}</div>
- <div class="row legendrow"><span class="row"><i class="keyline"></i>${d.hours?T('当前 24 小时'):T('当前时段')}</span><button class="row ${S.compare?'':'off'}" data-act="compare"><i class="keyline dashed"></i>${d.hours?T('前 24 小时'):T('上一时段')}</button></div>
- <div class="ts-graph"><svg viewBox="0 0 704 225" preserveAspectRatio="none"><defs><linearGradient id="area" x1="0" x2="0" y1="0" y2="1"><stop stop-color="var(--ink)" stop-opacity=".105"/><stop stop-color="var(--ink)" offset="1" stop-opacity="0"/></linearGradient></defs>
- ${ticks}${S.compare?`<path d="${line(prev)}" stroke="var(--axis)" stroke-width="1.5" fill="none" stroke-dasharray="4 5"/>`:''}
- ${n?`<path d="${line(now)} L${x(n-1)},194 L54,194Z" fill="url(#area)"/><path d="${line(now)}" stroke="var(--ink)" fill="none" stroke-linejoin="round" stroke-width="2.3"/><circle cx="${x(n-1)}" cy="${y(now[n-1].y)}" r="3.3" fill="var(--ink)"/>`:''}
- ${now.map((e,i)=>`${i%Math.ceil(now.length/7)===0?`<text x="${x(i)}" y="219" class="ts-axis" text-anchor="middle">${e.label}</text>`:''}<rect data-bin="${i}" fill="transparent" x="${x(i)-311/Math.max(1,now.length-1)}" width="${625/Math.max(1,now.length-1)}" height="205"/>`).join('')}</svg>
- <div class="ts-tooltip" hidden></div></div></section>`;
 }
 function table(head,rows){
  return rows.length?`<div class="ts-table"><table><thead><tr>${head.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`:empty();
@@ -153,12 +119,16 @@ function experiments(d){
  const choices=items.map(x=>[x.name,model?x.name:channelName(x)]);
  if(!items.length)return empty();
  const a=items.find(x=>x.name===S.labA)||items[0],b=items.find(x=>x.name===S.labB)||items[1]||items[0];
- const pane=(x,key)=>`<div class="card ts-wrap ts-compare">${options(key,choices,x.name,'','ts-select')}
- ${[[T('请求数'),fmt(x.requests)],[T('Token 总量'),compact(x.tokens)],[T('平均每次输入'),fmt(Math.round((x.input+x.cacheRead+x.cacheWrite)/x.requests))],[T('平均每次输出'),fmt(Math.round(x.output/x.requests))],[T('缓存命中率'),pct(x.hit)],[T('预估费用'),cash(x.usd)],[T('缺价请求'),fmt(x.unpriced)]].map(([k,v])=>`<div class="pair data-line"><span>${k}</span><b>${v}</b></div>`).join('')}
- ${button('drill',T('查看相关会话'),'sessions','',S.labGroup+'|'+x.name)}</div>`;
+ const select=(x,key)=>options(key,choices,x.name,'','ts-select');
+ const drill=x=>button('drill',T('查看相关会话'),'sessions','',S.labGroup+'|'+x.name);
+ const compare=`<section class="card compare-grid">
+ <div class="compare-row">${select(a,'labA')}<b>${T('指标')}</b>${select(b,'labB')}</div>
+ ${comparisonRows(a,b)}
+ <div class="compare-row">${drill(a)}<span></span>${drill(b)}</div>
+ </section>`;
  return `<div class="stack"><div class="ts-wide">${segment('labGroup',[['models',T('比较模型')],['channels',T('比较渠道')]],S.labGroup)}
- <small>${T('同一时段的历史记录 · 不发起新请求')}</small></div>${items.length===1?empty(T('当前筛选下只有一组数据，请扩大时间范围或切换渠道。')):`<div class="ts-halves">${pane(a,'labA')}${pane(b,'labB')}</div>`}
- <div class="ts-notice">${T('历史任务的上下文和难度可能不同，单次均值仅用于观察用量差异。')}</div></div>`;
+ <small>${T('同一时段的历史记录 · 不发起新请求')}</small></div>${items.length===1?empty(T('当前筛选下只有一组数据，请扩大时间范围或切换渠道。')):compare}
+ <div class="ts-notice">${T('每行以较大值为基准，命中率以 100% 为基准。')} ${T('历史任务的上下文和难度可能不同，单次均值仅用于观察用量差异。')}</div></div>`;
 }
 function requestTable(rows,live=false){
  return table(live?[T('时间'),T('渠道 · 项目'),T('模型'),T('普通输入'),T('读取'),T('写入'),T('输出'),T('预估费用')]:[T('时间'),T('模型'),T('输入'),T('读取'),T('写入'),T('输出'),T('费用')],
@@ -233,7 +203,7 @@ function settings(){
  const setting=(k,title,txt)=>row(title,txt,toggle(k,boot[k],title));
  if(S.settings==='general')content=section(T('常规'),row(T('界面语言'),'',segment('language',[['zh-CN','简体中文'],['en','English']],boot.language))+
  row(T('显示主题'),T('仅影响 TokenScope 窗口。'),segment('setTheme',[['light',T('浅色')],['dark',T('深色')]],boot.theme))+setting('startup',T('登录 Windows 时静默启动'),T('启动后只显示托盘图标。关闭主窗口会释放网页视图。'))+
- row(T('运行方式'),'Windows x64 · 0.4.0',button('page',T('数据健康'),'health','','health')));
+ row(T('运行方式'),'Windows x64 · 0.5.0',button('page',T('数据健康'),'health','','health')));
  if(S.settings==='channels')content=channels(true);
  if(S.settings==='capture')content=section(T('自动采集'),setting('auto',T('后台更新用量'),T('Windows 文件变化后合并更新，每 90 秒复查渠道和归档。'))+setting('wsl',T('采集运行中的 WSL'),T('仅检查正在运行的发行版，离线时保留历史数据。'))+row(T('最近检查'),status(),button('sync',T('立即同步'),'reset')))+
  section(T('去重与归档'),`<p class="ts-helper">${T('原文件以只读方式打开，排除已识别的桥接目录与 WSL 镜像。普通日志从上次读取位置继续，压缩日志仅在变化时重读。暂停采集不会删除历史。')}</p>`);
@@ -261,6 +231,7 @@ function draw(){
  renderedPage=S.page;
  document.body.dataset.page=S.page;
  document.title=NAV[S.page]+' · TokenScope';
+ syncPlot();
  positionMarkers();
  decorateHints($('#shell'));
  if(changed){$('#shell').scrollTop=0;hidePopup(false);reveal($('#page'),6,220,.35)}
@@ -342,7 +313,11 @@ async function act(k,id){
  case 'clearQuery':S.q='';resetLib(true);await refresh();$('[name=q]')?.focus();return;
  case 'pause':S.live=!S.live;return refresh();
  case 'compare':S.compare=!S.compare;break;
- case 'metric':S.metric=id;S.sortBy=id;S.descending=true;break;
+ case 'columns':S.columns=id;break;
+ case 'chartMode':S.chartMode=id;break;
+ case 'component':S.component=S.component===id?'':id;S.metric='tokens';S.sortBy='tokens';S.descending=true;break;
+ case 'timeBin':return openBin(Number(id));
+ case 'metric':S.columns='summary';S.component='';S.metric=id;S.sortBy=id;S.descending=true;break;
  case 'period':if(id==='calendar')return calendar();S.period=id;return refresh();
  case 'group':case 'rankGroup':
     if(S.group!==id)S.expanded='';
@@ -387,6 +362,7 @@ async function act(k,id){
  default:return;
  }
  draw();
+ if(k==='metric'||k==='chartMode'||k==='component')reveal($('.ts-graph svg'),0,175,.48);
  if(k==='rankGroup'||k==='group'||k==='sortStat')reveal($('.rank-table tbody'),3);
  if(k==='mixGroup'||k==='metric'){reveal($('.ts-donut'),0,215);reveal($('.ts-mix'),3,210)}
  if(k==='expandStat'&&S.expanded)for(const tr of $$('.rank-sub'))reveal(tr,3);
@@ -416,17 +392,7 @@ function selectValue(k,v){
  if(k==='labA'||k==='labB'){S[k]=v;draw()}
  if(k==='tool'){S.tool=v;S.output='';S.arg=JSON.stringify(example(v),null,2);draw()}
 }
-document.addEventListener('pointermove',e=>{
- const tip=$('.ts-tooltip');if(!tip)return;
- const i=e.target.dataset.bin;
- if(i==null){tip.hidden=true;return}
- const p=chartData[i];
- tip.innerHTML=`<b>${p.range||p.label}</b>${p.future?T('尚未发生'):value(S.metric,p.y)}${S.compare?`<small>${T('上期')} ${value(S.metric,p.previous)}</small>`:''}`;
- tip.hidden=false;
- const box=$('.ts-graph').getBoundingClientRect();
- tip.style.left=Math.min(box.width-tip.offsetWidth-4,Math.max(4,e.clientX-box.left+12))+'px';
-});
-window.addEventListener('resize',positionMarkers);
+window.addEventListener('resize',alignMarkers);
 chrome.webview.addEventListener('message',e=>{
  const m=e.data;
  if(m.frame){setWindowState(m);return}

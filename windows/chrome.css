@@ -56,8 +56,6 @@ kbd{font:11px/17px var(--font);padding:0 5px;border:1px solid var(--line);backgr
 .find input{padding-right:36px}
 .find .ico{position:absolute;top:50%;transform:translateY(-50%);right:7px;width:23px;height:23px}
 .find .ico .ic{left:4px;width:15px;height:15px}
-.library .library-grid{height:calc(100dvh - var(--frame) - 153px);min-height:300px}
-#shell:has(.ts-forms) .library-grid{height:calc(100dvh - var(--frame) - 205px)}
 .library .inbox-wrap,.library .session-pane{max-height:100%}
 #shell:has(.library) .content{padding-bottom:0}
 #toast{z-index:141;max-width:min(82vw,630px);white-space:normal;overflow-wrap:anywhere}
@@ -128,17 +126,13 @@ kbd{font:11px/17px var(--font);padding:0 5px;border:1px solid var(--line);backgr
  .top-actions,.lib-tools{gap:8px}
 }
 @media(max-width:960px){
- #chromeBar .wordmark{justify-content:center;padding:0!important}
- .wordmark span{display:none}
  .ts-picker{max-width:150px}
  .ts-menu .nav{font-size:12px}
- .library .library-grid{grid-template-columns:minmax(245px,33%) minmax(0,1fr)}
 }
 @media(max-height:755px){
  :root{--frame:43px}
  aside{padding-top:11px}
  .topbar{min-height:66px;padding:13px 0}
- .library .library-grid{height:calc(100dvh - var(--frame) - 130px)}
  .ts-status{padding-block:7px}
  .dashboard .graphs{padding-block:19px}
 }

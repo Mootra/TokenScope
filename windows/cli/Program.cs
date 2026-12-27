@@ -18,7 +18,7 @@ Console.InputEncoding=new UTF8Encoding(false);
 var options=new JsonSerializerOptions{WriteIndented=!args.Contains("--json")};
 if(args[0] is "help" or "--help"){
     Console.WriteLine("""
-        TokenScope 0.4 · local CLI / MCP
+        TokenScope 0.5 · local CLI / MCP
         tokenscope usage [--today | --hours 24 | --days 7 | --from 20:30 --to 20:35] [--channel Codex] [--model ID] [--json]
         tokenscope sessions search [text] [--limit 20] [--offset 0]
         tokenscope sessions get <id>
@@ -81,7 +81,7 @@ static async Task Mcp()
             if(method=="initialize")
             {
                 var v=p.GetProperty("protocolVersion").GetString();
-                result=new{protocolVersion=versions.Contains(v)?v:versions[0],capabilities=new{tools=new{}},serverInfo=new{name="TokenScope",version="0.4.0"}};
+                result=new{protocolVersion=versions.Contains(v)?v:versions[0],capabilities=new{tools=new{}},serverInfo=new{name="TokenScope",version="0.5.0"}};
                 initialized=true;
             }
             else if(method=="ping")result=new{};

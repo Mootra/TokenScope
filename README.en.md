@@ -22,11 +22,13 @@ Before updating, quit TokenScope from the tray menu. Extract the new version int
 
 ## Usage analysis
 
+Select a metric to change the chart. Choose **Line** for trends or **Bars** to compare intervals. Select the peak or any interval with requests to see its sessions. Under **Token composition**, choose uncached input, cache reads, cache writes or output to update the trend and breakdown together.
+
 **Today** starts at local midnight. **Last 24 hours** follows the clock across midnight, with one point per hour. Session details and exports use the time range shown in the chart.
 
 To find out where a model’s usage came from this week, open **Analysis**, choose **7 days** and **By model**, then expand the model. Select **Sessions** on a row to inspect the matching requests.
 
-The reverse view shows which models each channel used. In the example below, a single session switched models after 13 requests. The next 6 requests count toward the second model. Each model has one session, and the channel still has one session.
+The reverse view shows which models each channel used. Narrow windows let you switch between **Totals** and **Input / output**. In the example below, a single session switched models after 13 requests. The next 6 requests count toward the second model. Each model has one session, and the channel still has one session.
 
 ![One sample session across two models with 13 and 6 requests](docs/channels-en.png)
 

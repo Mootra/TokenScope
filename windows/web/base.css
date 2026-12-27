@@ -419,15 +419,6 @@ body:has(dialog[open]),body.side-open {overflow:hidden}
   .dual-line {gap:20px;grid-template-columns:115px 1fr 1fr 108px}
 }
 @media(min-width:761px) and (max-width:960px) {
-  :root {--side:70px;--pad:16px}
-  .brand,.nav,.quota-title {font-size:0;gap:0;justify-content:center}
-  .quota-title .row {gap:0}
-  .brand {padding:0;width:100%}
-  .nav .ic {width:20px;height:20px}
-  .nav .live-dot,.project-list,.quota-line,.quota .track,.quota-title>.ic {display:none}
-  .quota {display:flex;justify-content:center}
-  .sidefoot {flex-direction:column;gap:6px}
-  .sidefoot .nav {width:100%;flex:auto}
   .sidefoot .ico {margin:0}
   .settings-grid {grid-template-columns:1fr}
   .kpi {padding:13px 12px}

@@ -7,8 +7,8 @@ web=root/'web'
 def bundle(paths):
     return '\n'.join((root/name).read_text('utf-8') for name in paths)
 slots={
-    'styles':bundle(['desktop.css','chrome.css','usage.css']),
-    'scripts':bundle(['app.js','chrome.js','usage.js']),
+    'styles':bundle(['desktop.css','chrome.css','usage.css','charts.css']),
+    'scripts':bundle(['app.js','chrome.js','usage.js','charts.js']),
 }
 for name in ['elastic/render.css','elastic/fragments.js','elastic/NOTICE.txt',
              'base.css','monochrome.css','workspace.css','i18n.js','components.js','motion.js']:

@@ -1,5 +1,3 @@
-.topbar.stats-bar {height:auto}
-.stats-bar .top-actions {min-width:0}
 #frameButtons .language-btn {font-size:12px;font-weight:600;letter-spacing:.02em;width:38px;color:var(--muted)}
 #frameButtons .language-btn:hover {color:var(--ink)}
 #chromeBar:has(+ #shell[inert]) .language-btn {pointer-events:none;opacity:.5}
@@ -8,51 +6,21 @@
 .ts-tooltip b {white-space:nowrap}
 .ts-status small {line-height:1.45}
 :lang(en) .ts-row .btn {flex-shrink:0}
-:lang(en) .dashboard .mix .seg button {padding-inline:5px}
 :lang(en) .ts-caption {line-height:1.6}
 :lang(en) .ts-channels .ts-row {grid-template-columns:minmax(140px,1.35fr) minmax(110px,.6fr) minmax(105px,.6fr) minmax(115px,.63fr) 44px}
 :lang(en) .rank-table th button {font-size:11.5px}
 :lang(en) #findAll {white-space:nowrap;gap:7px;min-width:190px}
 :lang(en) .ts-menu .nav {white-space:normal;min-height:40px;height:auto}
 :lang(en) .sidefoot .nav {gap:6px;padding-inline:5px}
-@media(max-width:1320px){
- .stats-bar .seg button {padding-inline:8px}
- :lang(en) .stats-bar .seg button {padding-inline:6px}
- :lang(en) .stats-bar .ts-picker {max-width:150px}
- :lang(en) .stats-bar .ts-picker[name=model] {max-width:126px}
-}
-@media(max-width:1230px){
- .stats-bar:lang(en) {flex-wrap:wrap;gap:12px;padding-block:16px}
- .stats-bar:lang(en) .top-actions {width:100%;display:flex;justify-content:flex-start}
- .stats-bar:lang(en) .ts-picker {min-width:0;max-width:215px;flex:auto}
- .stats-bar:lang(en) .ts-picker[name=model] {max-width:190px}
- .stats-bar:lang(en) .seg {margin-left:auto}
- :lang(en) .dashboard .mix .section-head {gap:10px}
- :lang(en) .dashboard .trend .seg button {padding-inline:7px}
- :lang(en) .dashboard .section-head h2 {font-size:14px}
-}
 @media(max-width:1120px) {
- .stats-bar {flex-wrap:wrap;gap:12px;padding-block:15px}
- .stats-bar .top-actions {width:100%}
- .stats-bar .ts-picker {min-width:0;flex:auto}
- .stats-bar .seg {margin-left:auto}
- :lang(en) .dashboard .mix .section-head {flex-wrap:wrap}
- :lang(en) .dashboard .trend .section-head {gap:7px;flex-wrap:wrap}
  :lang(en) .ts-channels .ts-row {grid-template-columns:minmax(140px,1.35fr) minmax(105px,.6fr) minmax(105px,.6fr) minmax(115px,.63fr) 44px}
  :lang(en) .ts-menu .nav {gap:6px}
 }
 @media(max-width:1000px) {
  :lang(en) .ts-channels .ts-row {grid-template-columns:minmax(135px,1.4fr) 1fr 1fr 40px}
- :lang(en) .stats-bar .ts-picker {padding-inline:6px}
  :lang(en) .ts-sess .ts-tabs .seg button {padding-inline:5px}
 }
-.stats-bar h1,.stats-bar .btn,.stats-bar .seg button {white-space:nowrap}
-.stats-bar .ts-picker {max-width:clamp(128px,15vw,238px)}
-.stats-bar .ts-picker[name=model] {max-width:clamp(108px,14vw,213px)}
 .stats-view {grid-template-columns:minmax(0,1fr)}
-.dashboard .mix {min-width:0}
-.dashboard .mix .seg button {padding-inline:8px}
-.dashboard .mix .section-head {gap:6px;flex-wrap:wrap}
 .ts-mix {grid-template-columns:minmax(0,1fr)}
 .ts-mix button {width:100%;padding:4px 1px;gap:7px}
 .ts-mix small {font-size:11.5px;margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -85,7 +53,6 @@
 .rank-sub .weight i {background:var(--muted)}
 #scope {display:flex;align-items:center;gap:12px;margin-bottom:14px;color:var(--muted);font-size:12px}
 #scope .btn {flex:none}
-.content:has(#scope) .library-grid {height:calc(100dvh - var(--frame) - 207px)}
 .library .library-grid {display:grid}
 .library .library-grid .inbox-wrap {border-right:1px solid var(--line);padding-right:11px}
 .library .library-grid .inbox,.library .library-grid .session-pane {display:block;overflow:auto}
@@ -93,31 +60,76 @@
 .rank-table th:last-child {background:var(--surface2)}
 .rank-table .rank-sub td:last-child {background:var(--surface2)}
 .rank-table .rank-name:focus-visible,.rank-open:focus-visible {outline-offset:3px}
-@media(max-height:755px){
- .content:has(#scope) .library-grid {height:calc(100dvh - var(--frame) - 184px)}
+.rank-table :is(th,td):last-child {box-shadow:-1px 0 0 var(--rule)}
+.column-mode {display:none}
+@container workspace (min-width:1081px) and (max-width:1230px) {
+ .stats-view .rank-table :is(th,td) {padding-inline:6px}
+ .stats-view .rank-table .rank-name .shorten {max-width:17cqw}
+ .stats-view .rank-table th button:not(.active) span {width:0}
 }
+@container workspace (max-width:1080px) {
+ .column-mode {display:inline-flex}
+ .stats-view[data-columns=summary] :is([data-col=input],[data-col=cacheRead],[data-col=cacheWrite],[data-col=output]),
+ .stats-view[data-columns=tokens] :is([data-col=sessions],[data-col=requests],[data-col=hit],[data-col=usd]) {display:none}
+}
+@container workspace (max-width:870px) {
+ .stats-view .ts-wide {gap:9px}
+ .stats-view .seg button {padding-inline:7px}
+ .rank-table :is(td,th),.dashboard .rank-table :is(td,th) {padding-inline:6px}
+ .rank-table td:first-child {min-width:125px}
+ .rank-table th button:not(.active) span {width:0}
+ .stats-view .rank-table .rank-name .shorten,.dashboard .rank-table .rank-name .shorten {max-width:clamp(146px,27cqw,228px)}
+ .rank-table .rank-open {font-size:0;gap:0;padding:6px}
+ .rank-table .rank-open .ic {width:17px;height:17px}
+}
+/* Let the session list and the conversation share the actual remaining height,
+   including when filters wrap or the time range opens a second row. */
+#shell .content:has(.library) {display:flex;flex-direction:column;height:calc(100dvh - var(--frame))}
+#shell .content:has(.library)>:not(#page) {flex:none}
+#shell .content:has(.library) :is(#page,.library,.library-grid) {flex:1;min-height:0;height:auto}
+#shell .content:has(.library) :is(#page,.library) {display:flex;flex-direction:column}
+#shell .library .library-grid {grid-template-columns:clamp(212px,33%,435px) minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.library .lib-tools {flex:none}
+.library .lib-tools .find {min-width:0}
+.library .lib-tools .find input {width:100%}
+.library .session-pane {padding-left:clamp(10px,1.45vw,23px)}
+.library .lib-tools .ts-picker {max-width:28%}
+.library .ts-sess .ts-tabs {gap:7px}
+.library .ts-sess .ts-tabs .seg {max-width:100%}
+@container workspace (max-width:810px){
+ .library .ts-sess .ts-tabs .seg button {font-size:12px;padding-inline:5px}
+ .library .session-pick {padding-inline:8px}
+ .library .session-pick .session-mark {display:none}
+ .library .ts-sess .summary strong {overflow-wrap:anywhere}
+ .library .lib-tools {margin-bottom:11px}
+ .library .ts-sess .ts-table :is(td,th){padding:8px 6px}
+}
+.compare-grid {padding:0 clamp(14px,1.8vw,30px);font-variant-numeric:tabular-nums}
+.compare-row {display:grid;grid-template-columns:minmax(0,1fr) clamp(125px,22%,240px) minmax(0,1fr);gap:14px;align-items:center;text-align:center;padding-block:clamp(10px,1.42vh,18px);font-size:var(--type-cell)}
+.compare-row+.compare-row {border-top:1px solid var(--rule)}
+.compare-row>span {color:var(--muted)}
+.compare-row .ts-picker {max-width:none;width:100%;min-width:0}
+.compare-row .btn {justify-content:center}
+.compare-row .score {display:flex;align-items:center;gap:14px;min-width:0}
+.score b {flex:0 0 clamp(84px,10cqw,142px);text-align:left;font-size:var(--type-text);font-weight:620;overflow-wrap:anywhere}
+.score:last-child b {text-align:right}
+.score span {flex:1;height:8px;border-radius:3px;overflow:hidden;background:var(--rule)}
+.score i {display:block;height:100%;margin-left:auto;background:var(--ink);border-radius:3px;transition:width var(--glide)}
+.score:last-child {flex-direction:row-reverse}
+.score:last-child i {margin-left:0;background:var(--tone2)}
+@media(prefers-reduced-motion:reduce){.score i{transition:none}}
 .ts-sess {grid-template-columns:minmax(0,1fr)}
 .ts-sess .ts-tabs {justify-content:space-between}
 @media(max-width:1220px){
- .stats-bar .top-actions {gap:7px}
- .stats-bar .seg button {padding-inline:8px}
- .stats-bar .ts-picker {padding-inline:8px;gap:6px}
- .dashboard .mix .seg button {padding-inline:6px}
  .rank-table th,.rank-table td {padding-inline:8px}
 }
 @media(max-width:1090px){
  .stats-view .rank-table :is(td,th) {padding-inline:5px;font-size:12px}
- .stats-view .rank-table .rank-name .shorten {max-width:155px}
+ .stats-view .rank-table .rank-name .shorten {max-width:clamp(123px,22cqw,195px)}
  .stats-view .rank-table .rank-name {font-size:12px}
  .stats-view .rank-table .rank-sub .rank-name {padding-left:8px}
  .stats-view .rank-table th button:not(.active) span {width:0}
  .stats-view .rank-table td:last-child {padding-inline:9px}
- .stats-bar .top-actions {display:grid;grid-template-columns:minmax(90px,1fr) minmax(90px,1fr) auto auto}
- .stats-bar .seg button {padding-inline:6px}
- .stats-bar .ts-picker[name=channel] .ic:first-child {display:none}
- .stats-bar .btn {padding-inline:10px}
- .dashboard .mix .seg button {padding-inline:4px}
- .dashboard .mix h2 {font-size:14px}
 }
 @media(max-width:1000px){
  .ts-sess .ts-table :is(th,td) {padding:9px 5px;font-size:11.5px}
@@ -125,10 +137,5 @@
  .ts-sess .summary {grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
  .ts-sess .summary > div {min-width:0}
  .ts-sess .summary strong {font-size:14px}
-}
-@media(max-width:880px){
- .stats-bar {flex-wrap:wrap;padding-block:13px;gap:12px}
- .stats-bar .top-actions {width:100%}
- .stats-bar .ts-picker {max-width:none!important}
 }
 @media(prefers-reduced-motion:reduce){.rank-table * {transition:none!important}}

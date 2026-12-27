@@ -15,7 +15,7 @@ const link = (a,label,sym='',id='') => `<button class="link" ${actions(a,id)}>${
 const dot = color=>`<i class="dot" style="--dot:${color}"></i>`;
 const track = (pct,c='var(--tone1)')=>`<span class="track" aria-hidden="true" style="--bar:${c}">${fillUI(eui.progress,{PCT:+Math.min(100,Math.max(0,pct)).toFixed(3)})}</span>`;
 function segment(act,items,value,cl=''){
-  const legend={language:T('界面语言'),mixGroup:T('用量分布'),rankGroup:T('用量排行'),group:T('分析维度'),period:T('时间范围'),metric:T('趋势指标'),liveSpan:T('回放范围'),setTheme:T('显示主题'),currency:T('显示货币'),libRange:T('会话时间'),libType:T('会话集合'),detailTab:T('会话详情'),protocol:T('交互方式'),aiTab:T('执行结果'),healthTab:T('数据健康视图'),channelEnv:T('环境')}[act];
+  const legend={columns:T('统计列'),labGroup:T('比较维度'),chartMode:T('图表类型'),language:T('界面语言'),mixGroup:T('用量分布'),rankGroup:T('用量排行'),group:T('分析维度'),period:T('时间范围'),metric:T('趋势指标'),liveSpan:T('回放范围'),setTheme:T('显示主题'),currency:T('显示货币'),libRange:T('会话时间'),libType:T('会话集合'),detailTab:T('会话详情'),protocol:T('交互方式'),aiTab:T('执行结果'),healthTab:T('数据健康视图'),channelEnv:T('环境')}[act];
   const children=items.map(([k,v,t])=>fillUI(value===k?eui.current:eui.other,{
     ACT:act,ID:esc(k),ITEM:v,A11Y:t?`aria-label="${esc(t)}" title="${esc(t)}"`:''
   })).join('');

@@ -16,6 +16,21 @@ const singular=Object.freeze({
   " 个文件异常": " file error"
 });
 const englishLabels=Object.freeze({
+  "图表类型": "Chart type",
+  "折线": "Line",
+  "柱状": "Bars",
+  "峰值": "Peak",
+  "Token 构成": "Token composition",
+  "统计列": "Table columns",
+  "汇总": "Totals",
+  "输入输出": "Input / output",
+  "指标": "Metric",
+  "比较维度": "Comparison dimension",
+  "每行以较大值为基准，命中率以 100% 为基准。": "Each row uses the larger value as its scale. Hit rates use 100%.",
+  "按时段查看用量": "Usage by time interval",
+  "方向键切换时段，回车查看会话": "Use the arrow keys to change the interval and Enter to view sessions",
+  "此时段无请求": "No requests in this interval",
+  "查看趋势": "Show trend",
   "Token": "Tokens",
   "用量概览": "Overview",
   "实时监控": "Live activity",
